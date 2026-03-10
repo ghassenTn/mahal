@@ -1,0 +1,395 @@
+@import "@fontsource/geist/400.css";
+@import "@fontsource/geist/500.css";
+@import "@fontsource/geist/600.css";
+@import "@fontsource/geist/700.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* =========================================================
+   Mahal Tn — Enterprise ERP Design System
+   Clean, professional, highly readable.
+   HSL tokens. Dark & Light modes.
+   ========================================================= */
+
+@layer base {
+  /* ── DARK MODE (default) ── */
+  :root,
+  .dark {
+    /* Neutral base – warm slate, NOT OLED black */
+    --background: 222 20% 7%;
+    --foreground: 210 15% 93%;
+
+    /* Surfaces – subtle layering */
+    --card: 222 18% 10%;
+    --card-foreground: 210 15% 93%;
+    --surface: 222 16% 12%;
+    --surface-foreground: 210 15% 93%;
+
+    --popover: 222 18% 10%;
+    --popover-foreground: 210 15% 93%;
+
+    /* Primary – professional blue */
+    --primary: 213 94% 56%;
+    --primary-foreground: 0 0% 100%;
+    --primary-glow: 213 94% 64%;
+
+    /* Secondary surfaces */
+    --secondary: 222 16% 14%;
+    --secondary-foreground: 210 12% 72%;
+
+    --muted: 222 14% 15%;
+    --muted-foreground: 215 12% 50%;
+
+    --accent: 222 14% 17%;
+    --accent-foreground: 210 15% 93%;
+
+    /* Semantic */
+    --success: 152 60% 44%;
+    --success-foreground: 0 0% 100%;
+    --success-glow: 152 60% 52%;
+
+    --warning: 38 92% 52%;
+    --warning-foreground: 0 0% 8%;
+
+    --destructive: 0 68% 52%;
+    --destructive-foreground: 0 0% 100%;
+
+    /* Borders & inputs */
+    --border: 222 14% 18%;
+    --border-glow: 213 94% 56%;
+    --input: 222 16% 14%;
+    --ring: 213 94% 56%;
+
+    --radius: 0.5rem;
+
+    /* Glass */
+    --glass-bg: 222 20% 10% / 0.80;
+    --glass-border: 222 14% 22% / 0.60;
+
+    /* Shadows – subtle, no neon */
+    --glow-blue: 0 1px 3px hsl(0 0% 0% / 0.3), 0 1px 2px hsl(0 0% 0% / 0.2);
+    --glow-blue-sm: 0 1px 2px hsl(0 0% 0% / 0.2);
+    --glow-green: 0 1px 3px hsl(0 0% 0% / 0.3);
+
+    /* Extra semantic */
+    --info: 200 70% 50%;
+    --info-foreground: 0 0% 100%;
+    --purple: 262 60% 58%;
+    --purple-foreground: 0 0% 100%;
+    --orange: 24 90% 52%;
+    --orange-foreground: 0 0% 100%;
+
+    /* Glass heavy */
+    --glass-heavy-bg: 222 20% 9% / 0.92;
+    --glass-heavy-border: 222 14% 20% / 0.70;
+
+    /* Overlay */
+    --overlay-bg: 222 30% 4% / 0.75;
+
+    /* Skeleton */
+    --skeleton-highlight: 222 14% 20%;
+
+    /* Float shadows */
+    --shadow-float: 0 4px 16px hsl(0 0% 0% / 0.35), 0 1px 4px hsl(0 0% 0% / 0.2);
+
+    --sidebar-background: 222 20% 8%;
+    --sidebar-foreground: 215 12% 72%;
+    --sidebar-primary: 213 94% 56%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 222 14% 14%;
+    --sidebar-accent-foreground: 210 15% 93%;
+    --sidebar-border: 222 14% 16%;
+    --sidebar-ring: 213 94% 56%;
+  }
+
+  /* ── LIGHT MODE ── */
+  .light {
+    --background: 220 16% 96%;
+    --foreground: 222 20% 12%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 222 20% 12%;
+    --surface: 220 14% 94%;
+    --surface-foreground: 222 20% 12%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 20% 12%;
+
+    --primary: 213 94% 48%;
+    --primary-foreground: 0 0% 100%;
+    --primary-glow: 213 94% 56%;
+
+    --secondary: 220 14% 90%;
+    --secondary-foreground: 222 16% 30%;
+
+    --muted: 220 14% 92%;
+    --muted-foreground: 215 10% 46%;
+
+    --accent: 220 14% 88%;
+    --accent-foreground: 222 20% 12%;
+
+    --success: 152 60% 38%;
+    --success-foreground: 0 0% 100%;
+    --success-glow: 152 60% 46%;
+
+    --warning: 38 92% 46%;
+    --warning-foreground: 0 0% 8%;
+
+    --destructive: 0 68% 48%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 220 14% 84%;
+    --border-glow: 213 94% 48%;
+    --input: 220 14% 90%;
+    --ring: 213 94% 48%;
+
+    --glass-bg: 0 0% 100% / 0.80;
+    --glass-border: 220 14% 80% / 0.60;
+
+    --glow-blue: 0 1px 3px hsl(220 14% 50% / 0.12), 0 1px 2px hsl(220 14% 50% / 0.08);
+    --glow-blue-sm: 0 1px 2px hsl(220 14% 50% / 0.08);
+    --glow-green: 0 1px 3px hsl(220 14% 50% / 0.12);
+
+    /* Extra semantic */
+    --info: 200 70% 42%;
+    --info-foreground: 0 0% 100%;
+    --purple: 262 50% 50%;
+    --purple-foreground: 0 0% 100%;
+    --orange: 24 85% 46%;
+    --orange-foreground: 0 0% 100%;
+
+    /* Glass heavy */
+    --glass-heavy-bg: 0 0% 100% / 0.92;
+    --glass-heavy-border: 220 14% 78% / 0.60;
+
+    /* Overlay */
+    --overlay-bg: 222 20% 12% / 0.50;
+
+    /* Skeleton */
+    --skeleton-highlight: 220 14% 88%;
+
+    /* Float shadows */
+    --shadow-float: 0 4px 16px hsl(220 14% 50% / 0.10), 0 1px 4px hsl(220 14% 50% / 0.06);
+
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 222 16% 30%;
+    --sidebar-primary: 213 94% 48%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 220 14% 92%;
+    --sidebar-accent-foreground: 222 20% 12%;
+    --sidebar-border: 220 14% 86%;
+    --sidebar-ring: 213 94% 48%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    color-scheme: dark;
+  }
+
+  html.light {
+    color-scheme: light;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-family: "Geist", "Inter", system-ui, sans-serif;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    letter-spacing: -0.011em;
+  }
+}
+
+@layer utilities {
+  /* Glass surface – clean, no heavy blur */
+  .glass {
+    background: hsl(var(--glass-bg));
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid hsl(var(--glass-border));
+  }
+
+  .glass-heavy {
+    background: hsl(var(--glass-heavy-bg));
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid hsl(var(--glass-heavy-border));
+  }
+
+  /* Clean shadow utilities */
+  .glow-blue {
+    box-shadow: var(--glow-blue);
+  }
+  .glow-blue-sm {
+    box-shadow: var(--glow-blue-sm);
+  }
+  .glow-green {
+    box-shadow: var(--glow-green);
+  }
+
+  /* Subtle hover border */
+  .glow-border {
+    border: 1px solid hsl(var(--border));
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .glow-border:hover {
+    border-color: hsl(var(--border-glow) / 0.35);
+    box-shadow: 0 0 0 1px hsl(var(--border-glow) / 0.08);
+  }
+
+  /* Card with subtle hover lift */
+  .glow-card {
+    background: hsl(var(--card));
+    border-radius: var(--radius);
+    border: 1px solid hsl(var(--border));
+    overflow: hidden;
+    transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+  }
+  .glow-card:hover {
+    border-color: hsl(var(--border-glow) / 0.3);
+    box-shadow: 0 2px 8px hsl(0 0% 0% / 0.15);
+    transform: translateY(-1px);
+  }
+
+  /* Keyboard shortcut badge */
+  .kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 6px;
+    height: 20px;
+    border-radius: 4px;
+    background: hsl(var(--muted));
+    border: 1px solid hsl(var(--border));
+    color: hsl(var(--muted-foreground));
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    font-family: "Geist Mono", monospace;
+  }
+
+  /* Skeleton shimmer */
+  .skeleton-shine {
+    background: linear-gradient(
+      90deg,
+      hsl(var(--muted)) 0%,
+      hsl(var(--skeleton-highlight)) 50%,
+      hsl(var(--muted)) 100%
+    );
+    background-size: 200% 100%;
+    animation: skeleton-shimmer 1.5s ease-in-out infinite;
+  }
+
+  /* Floating element */
+  .floating {
+    box-shadow: var(--shadow-float);
+  }
+
+  /* Scrollbar */
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 4px;
+  }
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background: hsl(var(--border));
+    border-radius: 2px;
+  }
+  .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+    background: hsl(var(--muted-foreground));
+  }
+
+  /* Text gradient – kept subtle */
+  .text-gradient-blue {
+    background: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--primary-glow)));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .text-gradient-success {
+    background: linear-gradient(135deg, hsl(var(--success)), hsl(var(--success-glow)));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+}
+
+@layer components {
+  /* Badge variants */
+  .badge-troc {
+    @apply inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium;
+    background: hsl(var(--warning) / 0.12);
+    color: hsl(var(--warning));
+    border: 1px solid hsl(var(--warning) / 0.2);
+  }
+
+  .badge-facilite {
+    @apply inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium;
+    background: hsl(var(--purple) / 0.12);
+    color: hsl(var(--purple));
+    border: 1px solid hsl(var(--purple) / 0.2);
+  }
+
+  .badge-nouveau {
+    @apply inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium;
+    background: hsl(var(--primary) / 0.10);
+    color: hsl(var(--primary));
+    border: 1px solid hsl(var(--primary) / 0.2);
+  }
+
+  .badge-sav {
+    @apply inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium;
+    background: hsl(var(--destructive) / 0.10);
+    color: hsl(var(--destructive));
+    border: 1px solid hsl(var(--destructive) / 0.2);
+  }
+}
+
+@keyframes skeleton-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+@keyframes glow-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
+}
+
+@keyframes slide-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fade-in-scale {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes success-pop {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.04); }
+  100% { transform: scale(1); }
+}
+
+@keyframes ticket-slide {
+  from { opacity: 0; transform: translateX(12px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes bounce-in {
+  0% { transform: scale(0.5); opacity: 0; }
+  60% { transform: scale(1.02); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes scan-line {
+  from { transform: translateY(-100%); }
+  to { transform: translateY(100%); }
+}
