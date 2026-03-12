@@ -444,3 +444,20 @@ def cloturer_rapprochement(request, rapprochement_id: int):
     return services.cloturer_rapprochement(
         shop=shop, rapprochement_id=rapprochement_id,
     )
+
+
+# ===========================================================================
+# Échéancier (Aged Receivables / Payables)
+# ===========================================================================
+@router.get("/echeancier", response=list)
+def echeancier(
+    request,
+    tiers_type: str = "client",   # "client" or "fournisseur"
+    as_of_date: Optional[date] = None,
+):
+    """Aged receivables (clients) or aged payables (fournisseurs)."""
+    shop = request.user.shop
+    _check_enabled(shop)
+    return selectors.get_echeancier(
+        shop=shop, tiers_type=tiers_type, as_of_date=as_of_date,
+    )

@@ -111,6 +111,7 @@ DEFAULT_COMPTES = [
     ("641", "Rémunérations du personnel", "charge", "6"),
     ("645", "Charges sociales", "charge", "6"),
     ("65", "Autres charges de gestion courante", "charge", "6"),
+    ("658", "Charges diverses de gestion courante", "charge", "6"),
     ("66", "Charges financières", "charge", "6"),
     ("67", "Charges exceptionnelles", "charge", "6"),
     ("68", "Dotations aux amortissements et provisions", "charge", "6"),
@@ -125,6 +126,7 @@ DEFAULT_COMPTES = [
     ("71", "Production stockée", "produit", "7"),
     ("74", "Subventions d'exploitation", "produit", "7"),
     ("75", "Autres produits de gestion courante", "produit", "7"),
+    ("758", "Produits divers de gestion courante", "produit", "7"),
     ("76", "Produits financiers", "produit", "7"),
     ("77", "Produits exceptionnels", "produit", "7"),
     ("78", "Reprises sur amortissements et provisions", "produit", "7"),
@@ -990,6 +992,104 @@ def generate_ecriture_paiement_fournisseur(
         user=user,
         source_type="payment_fournisseur",
         source_id=purchase_id,
+        auto_validate=True,
+    )
+
+
+@transaction.atomic
+def generate_ecriture_ecart_caisse(
+    *,
+    shop: Shop,
+    session_id: int,
+    discrepancy: Decimal,
+    account_name: str,
+    date_ecriture: Optional[date] = None,
+    user: Optional[User] = None,
+) -> EcritureComptable:
+    """
+    Generate entry for a cash register discrepancy upon session close.
+
+    If discrepancy < 0 (Manque):
+        Débit:  658 (Charges diverses) → abs(discrepancy)
+        Crédit: 531 (Caisse)           → abs(discrepancy)
+
+    If discrepancy > 0 (Excédent):
+        Débit:  531 (Caisse)           → discrepancy
+        Crédit: 758 (Produits divers)  → discrepancy
+    """
+    if discrepancy == Decimal("0"):
+        # Should not be called if there's no discrepancy, but safeguard
+        raise ValueError("Cannot generate discrepancy entry for a zero amount.")
+
+    ensure_plan_comptable(shop=shop)
+
+    journal_od = selectors.get_journal_by_code(shop=shop, code="OD")
+    if not journal_od:
+        raise ValidationError("Journal des Opérations Diverses (OD) introuvable.")
+
+    compte_531 = selectors.get_compte_by_numero(shop=shop, numero="531")
+    compte_658 = selectors.get_compte_by_numero(shop=shop, numero="658")
+    compte_758 = selectors.get_compte_by_numero(shop=shop, numero="758")
+
+    if not all([compte_531, compte_658, compte_758]):
+        raise ValidationError(
+            "Comptes comptables manquants (531, 658 ou 758). "
+            "Veuillez réinitialiser le plan comptable pour recréer ces comptes."
+        )
+
+    from src.modules.comptabilite.schemas import LigneEcritureIn, EcritureComptableIn
+
+    is_loss = discrepancy < 0
+    amount = abs(discrepancy)
+
+    if is_loss:
+        # Manque en caisse -> Charge (Debit), Caisse (Credit)
+        libelle_ecart = f"Manque en caisse — Session #{session_id} ({account_name})"
+        lignes = [
+            LigneEcritureIn(
+                compte_id=compte_658.id,
+                libelle=libelle_ecart,
+                debit=amount,
+                credit=Decimal("0"),
+            ),
+            LigneEcritureIn(
+                compte_id=compte_531.id,
+                libelle=libelle_ecart,
+                debit=Decimal("0"),
+                credit=amount,
+            ),
+        ]
+    else:
+        # Excédent en caisse -> Caisse (Debit), Produit (Credit)
+        libelle_ecart = f"Excédent de caisse — Session #{session_id} ({account_name})"
+        lignes = [
+            LigneEcritureIn(
+                compte_id=compte_531.id,
+                libelle=libelle_ecart,
+                debit=amount,
+                credit=Decimal("0"),
+            ),
+            LigneEcritureIn(
+                compte_id=compte_758.id,
+                libelle=libelle_ecart,
+                debit=Decimal("0"),
+                credit=amount,
+            ),
+        ]
+
+    ecriture_data = EcritureComptableIn(
+        journal_id=journal_od.id,
+        date_ecriture=date_ecriture or timezone.now().date(),
+        libelle=libelle_ecart,
+        lignes=lignes,
+    )
+
+    return create_ecriture(
+        shop=shop,
+        data=ecriture_data,
+        user=user,
+        source_type="cash_session_close",
+        source_id=session_id,
         auto_validate=True,
     )
 

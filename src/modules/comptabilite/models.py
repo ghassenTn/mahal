@@ -336,6 +336,11 @@ class EcritureComptable(TenantAwareModel):
         blank=True,
         help_text="ID du document source.",
     )
+    session_id = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text="ID de la session POS (pour le groupement).",
+    )
 
     total_debit = models.DecimalField(
         max_digits=14, decimal_places=3, default=0,

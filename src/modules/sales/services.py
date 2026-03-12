@@ -581,6 +581,7 @@ def create_avoir(
         code=voucher_code,
         original_sale=sale,
         amount=avoir_total,
+        remaining_balance=avoir_total,
     )
 
     # Record avoir payment (negative) so the sale shows the credit
@@ -713,10 +714,14 @@ def redeem_voucher(
     """
     Apply a store-credit voucher to a sale during checkout.
 
-    1. Validate the voucher exists, belongs to this shop, and hasn't been used.
-    2. Record a ``voucher`` payment on the sale equal to the voucher amount
-       (capped at the sale total so it never over-pays).
-    3. Mark the voucher as used and link it to this sale.
+    Supports **partial consumption**: if the sale total is less than the
+    voucher balance, only the sale total is deducted and the remaining
+    balance stays available for future purchases.
+
+    1. Validate the voucher exists, belongs to this shop, and has balance.
+    2. Record a ``voucher`` payment on the sale (capped at sale total).
+    3. Deduct from ``remaining_balance``.
+    4. Mark ``is_used=True`` only when ``remaining_balance`` reaches 0.
     """
     sale = selectors.get_sale_by_id(shop=shop, sale_id=sale_id)
     if sale.status != Sale.Status.DRAFT:
@@ -724,21 +729,23 @@ def redeem_voucher(
 
     code = data.voucher_code.strip().upper()
     try:
-        voucher = StoreCreditVoucher.objects.get(shop=shop, code=code)
+        voucher = StoreCreditVoucher.objects.select_for_update().get(
+            shop=shop, code=code,
+        )
     except StoreCreditVoucher.DoesNotExist:
         raise ValidationError(f"Voucher '{code}' not found.")
 
-    if voucher.is_used:
+    if voucher.is_used or voucher.remaining_balance <= 0:
         raise ValidationError(
-            f"Voucher '{code}' has already been used."
+            f"Voucher '{code}' has already been fully consumed."
         )
 
-    # Cap the voucher amount to the sale total
-    applicable_amount = min(voucher.amount, sale.total)
+    # Cap to the lesser of remaining balance and sale total
+    applicable_amount = min(voucher.remaining_balance, sale.total)
     if applicable_amount <= 0:
         raise ValidationError("Voucher has no applicable value for this sale.")
 
-    # Record voucher payment on the new sale
+    # Record voucher payment on the sale
     Payment.objects.create(
         shop=shop,
         sale=sale,
@@ -748,10 +755,12 @@ def redeem_voucher(
         notes=f"Bon d'avoir {code} — {applicable_amount} DT",
     )
 
-    # Mark voucher as used
-    voucher.is_used = True
-    voucher.used_in_sale = sale
+    # Deduct from remaining balance
+    voucher.remaining_balance -= applicable_amount
     voucher.used_at = timezone.now()
+    if voucher.remaining_balance <= 0:
+        voucher.remaining_balance = Decimal("0")
+        voucher.is_used = True
     voucher.save()
 
     return voucher

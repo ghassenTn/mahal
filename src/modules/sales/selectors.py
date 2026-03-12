@@ -100,7 +100,7 @@ def get_vouchers(
     *, shop: Shop, is_used: bool | None = None, search: str | None = None
 ) -> QuerySet[StoreCreditVoucher]:
     qs = StoreCreditVoucher.objects.filter(shop=shop).select_related(
-        "original_sale", "used_in_sale"
+        "original_sale"
     )
     if is_used is not None:
         qs = qs.filter(is_used=is_used)
@@ -114,7 +114,7 @@ def get_vouchers(
 
 def get_voucher_by_code(*, shop: Shop, code: str) -> StoreCreditVoucher:
     return get_object_or_404(
-        StoreCreditVoucher.objects.select_related("original_sale", "used_in_sale"),
+        StoreCreditVoucher.objects.select_related("original_sale"),
         shop=shop,
         code=code.strip().upper(),
     )

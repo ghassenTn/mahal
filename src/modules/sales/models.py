@@ -336,10 +336,11 @@ class StoreCreditVoucher(TenantAwareModel):
     "Créer un Avoir".  Works for **anonymous** and named customers alike.
 
     Lifecycle:
-      1. Generated with a unique ``code`` and ``amount``.
+      1. Generated with a unique ``code``, ``amount``, and ``remaining_balance``.
       2. Customer (or cashier) presents the code at a future sale.
-      3. The code is validated, its ``amount`` deducted from the total,
-         ``is_used`` set to True, and ``used_in_sale`` linked.
+      3. The code is validated, the applicable amount (min of remaining and sale total)
+         is deducted from ``remaining_balance``.  A ``voucher`` payment is recorded.
+      4. When ``remaining_balance`` reaches 0, ``is_used`` is set to True.
     """
 
     code = models.CharField(
@@ -356,18 +357,22 @@ class StoreCreditVoucher(TenantAwareModel):
     amount = models.DecimalField(
         max_digits=12,
         decimal_places=2,
-        help_text="Credit value of this voucher.",
+        help_text="Original credit value of this voucher.",
     )
-    is_used = models.BooleanField(default=False)
-    used_in_sale = models.ForeignKey(
-        Sale,
-        on_delete=models.SET_NULL,
+    remaining_balance = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        help_text="Current remaining balance (decreases with each partial redemption).",
+    )
+    is_used = models.BooleanField(
+        default=False,
+        help_text="Fully consumed (remaining_balance == 0).",
+    )
+    used_at = models.DateTimeField(
         null=True,
         blank=True,
-        related_name="vouchers_redeemed",
-        help_text="The new sale where this voucher was consumed.",
+        help_text="Timestamp of the last (or final) redemption.",
     )
-    used_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -377,5 +382,5 @@ class StoreCreditVoucher(TenantAwareModel):
         ]
 
     def __str__(self) -> str:
-        status = "USED" if self.is_used else "ACTIVE"
+        status = "ÉPUISÉ" if self.is_used else f"SOLDE {self.remaining_balance} DT"
         return f"{self.code} — {self.amount} DT ({status})"

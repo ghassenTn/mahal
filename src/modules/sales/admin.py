@@ -54,7 +54,7 @@ class PaymentAdmin(admin.ModelAdmin):
 
 @admin.register(StoreCreditVoucher)
 class StoreCreditVoucherAdmin(admin.ModelAdmin):
-    list_display = ("code", "amount", "is_used", "original_sale", "used_in_sale", "shop", "created_at")
+    list_display = ("code", "amount", "remaining_balance", "is_used", "original_sale", "shop", "created_at")
     list_filter = ("shop", "is_used")
     search_fields = ("code", "original_sale__invoice_number")
-    readonly_fields = ("code", "original_sale", "amount", "created_at")
+    readonly_fields = ("code", "original_sale", "amount", "remaining_balance", "created_at")

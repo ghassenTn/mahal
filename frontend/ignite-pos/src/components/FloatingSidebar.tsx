@@ -120,14 +120,15 @@ function buildNavItems(workflow: PurchaseWorkflow, trashEnabled: boolean, compta
       label: "Comptabilité",
       shortcut: "F8",
       children: [
-        { id: "compta:plan", label: "Plan Comptable", icon: <BookOpen size={14} /> },
-        { id: "compta:journaux", label: "Journaux", icon: <FileStack size={14} /> },
-        { id: "compta:taxes", label: "Taxes (TVA)", icon: <Percent size={14} /> },
-        { id: "compta:ecritures", label: "Écritures", icon: <FilePen size={14} /> },
-        { id: "compta:grandlivre", label: "Grand Livre", icon: <BookOpenCheck size={14} /> },
-        { id: "compta:balance", label: "Balance", icon: <Scale size={14} /> },
-        { id: "compta:lettrage", label: "Lettrage", icon: <LinkIcon size={14} /> },
-        { id: "compta:rapprochement", label: "Rapprochement", icon: <Landmark size={14} /> },
+        { id: "compta:ecritures", label: "Écritures Comptables", icon: <FilePen size={14} />, sectionLabel: "Quotidien" },
+        { id: "compta:lettrage", label: "Lettrage", icon: <LinkIcon size={14} />, sectionLabel: "Quotidien" },
+        { id: "compta:rapprochement", label: "Rapprochement Bancaire", icon: <Landmark size={14} />, sectionLabel: "Quotidien" },
+        { id: "compta:grandlivre", label: "Grand Livre", icon: <BookOpenCheck size={14} />, sectionLabel: "Rapports" },
+        { id: "compta:balance", label: "Balance Générale", icon: <Scale size={14} />, sectionLabel: "Rapports" },
+        { id: "compta:echeanciers", label: "Échéanciers", icon: <History size={14} />, sectionLabel: "Rapports" },
+        { id: "compta:plan", label: "Plan Comptable", icon: <BookOpen size={14} />, sectionLabel: "Configuration" },
+        { id: "compta:journaux", label: "Journaux", icon: <FileStack size={14} />, sectionLabel: "Configuration" },
+        { id: "compta:taxes", label: "Codes Taxes", icon: <Percent size={14} />, sectionLabel: "Configuration" },
       ],
     }] : []),
     ...(savEnabled ? [{ id: "sav", icon: <Wrench size={18} />, label: "SAV / Réparations" }] : []),
@@ -242,21 +243,34 @@ export function FloatingSidebar({ active, onNavigate, purchaseWorkflow = "simpli
                       </CollapsibleTrigger>
                       <CollapsibleContent>
                         <SidebarMenuSub>
-                          {item.children!.map((child) => (
-                            <SidebarMenuSubItem key={child.id}>
-                              <SidebarMenuSubButton
-                                asChild
-                                isActive={active === child.id}
-                                onClick={() => onNavigate(child.id)}
-                                className="cursor-pointer"
-                              >
-                                <span>
-                                  {child.icon}
-                                  <span>{child.label}</span>
-                                </span>
-                              </SidebarMenuSubButton>
-                            </SidebarMenuSubItem>
-                          ))}
+                          {item.children!.map((child, index, array) => {
+                            const showSectionLabel =
+                              child.sectionLabel &&
+                              (index === 0 || array[index - 1].sectionLabel !== child.sectionLabel);
+
+                            return (
+                              <div key={child.id}>
+                                {showSectionLabel && !collapsed && (
+                                  <div className="px-2 py-1.5 mt-2 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+                                    {child.sectionLabel}
+                                  </div>
+                                )}
+                                <SidebarMenuSubItem>
+                                  <SidebarMenuSubButton
+                                    asChild
+                                    isActive={active === child.id}
+                                    onClick={() => onNavigate(child.id)}
+                                    className="cursor-pointer"
+                                  >
+                                    <span>
+                                      {child.icon}
+                                      <span>{child.label}</span>
+                                    </span>
+                                  </SidebarMenuSubButton>
+                                </SidebarMenuSubItem>
+                              </div>
+                            );
+                          })}
                         </SidebarMenuSub>
                       </CollapsibleContent>
                     </SidebarMenuItem>

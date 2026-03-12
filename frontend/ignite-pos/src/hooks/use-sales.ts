@@ -187,10 +187,10 @@ export interface StoreCreditVoucher {
   id: number;
   code: string;
   amount: string;
+  remaining_balance: string;
   is_used: boolean;
   original_sale_id: number;
   original_invoice_number: string;
-  used_in_sale_id: number | null;
   used_at: string | null;
   created_at: string;
 }

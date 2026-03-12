@@ -293,10 +293,10 @@ class StoreCreditVoucherOut(Schema):
     id: int
     code: str
     amount: Decimal
+    remaining_balance: Decimal
     is_used: bool
     original_sale_id: int
     original_invoice_number: str
-    used_in_sale_id: Optional[int] = None
     used_at: Optional[datetime] = None
     created_at: datetime
 

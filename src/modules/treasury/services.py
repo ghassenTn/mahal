@@ -191,6 +191,28 @@ def close_session(
     account.balance = data.counted_amount
     account.save(update_fields=["balance"])
 
+    # Automatically generate an accounting entry for the discrepancy if installed
+    if discrepancy != Decimal("0"):
+        from django.apps import apps
+        if apps.is_installed("src.modules.comptabilite"):
+            from src.modules.comptabilite.services import generate_ecriture_ecart_caisse
+            try:
+                generate_ecriture_ecart_caisse(
+                    shop=shop,
+                    session_id=session.id,
+                    discrepancy=discrepancy,
+                    account_name=account.name,
+                    user=user,
+                )
+            except Exception as e:
+                # Log but don't blow up the session closing if accounting is misconfigured
+                # (e.g. Plan comptable not synced)
+                import logging
+                logger = logging.getLogger(__name__)
+                logger.error(
+                    f"Failed to generate discrepancy accounting entry for session {session.id}: {str(e)}"
+                )
+
     return session
 
 

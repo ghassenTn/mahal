@@ -153,6 +153,7 @@ class EcritureComptableIn(Schema):
     date_ecriture: date
     libelle: str
     lignes: list[LigneEcritureIn]
+    session_id: Optional[int] = None
 
 
 class LigneEcritureOut(Schema):
@@ -230,6 +231,7 @@ class EcritureComptableOut(Schema):
     status: str
     source_type: str
     source_id: Optional[int] = None
+    session_id: Optional[int] = None
     total_debit: Decimal
     total_credit: Decimal
     lignes: list[LigneEcritureOut] = []

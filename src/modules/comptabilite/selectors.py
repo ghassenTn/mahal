@@ -2,7 +2,7 @@
 Read-only selectors for the comptabilité module.
 """
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Optional
 
@@ -319,3 +319,108 @@ def get_lignes_rapprochement(
         "ligne_ecriture__ecriture__journal",
         "ligne_ecriture__compte",
     ).order_by("ligne_ecriture__ecriture__date_ecriture")
+
+
+# ===========================================================================
+# Échéancier (Aged Receivables / Payables)
+# ===========================================================================
+def get_echeancier(
+    *,
+    shop: Shop,
+    tiers_type: str,  # "client" or "fournisseur"
+    as_of_date: Optional[date] = None,
+) -> list[dict]:
+    """
+    Build an aged receivables (clients) or aged payables (fournisseurs) report.
+
+    Returns a list of dicts, one per tiers, each containing:
+      - tiers info (id, numero, intitule)
+      - aging buckets (non_echu, j_0_30, j_31_60, j_61_90, j_plus_90)
+      - total open amount
+      - detailed lines
+    """
+    today = as_of_date or date.today()
+    zero = Decimal("0")
+
+    # Unmatched, validated lines on tiers accounts of the given type
+    qs = LigneEcriture.objects.filter(
+        shop=shop,
+        is_lettre=False,
+        ecriture__status="valide",
+        compte_tiers__isnull=False,
+        compte_tiers__tiers_type=tiers_type,
+    ).select_related(
+        "ecriture__journal", "compte", "compte_tiers",
+    ).order_by("ecriture__date_ecriture", "id")
+
+    # Group by tiers
+    tiers_map: dict[int, dict] = {}
+    for ligne in qs:
+        ct = ligne.compte_tiers
+        if ct is None:
+            continue
+
+        tid = ct.id
+        if tid not in tiers_map:
+            tiers_map[tid] = {
+                "tiers_id": tid,
+                "tiers_numero": ct.numero,
+                "tiers_intitule": ct.intitule,
+                "total": zero,
+                "non_echu": zero,
+                "j_0_30": zero,
+                "j_31_60": zero,
+                "j_61_90": zero,
+                "j_plus_90": zero,
+                "lignes": [],
+            }
+
+        entry = tiers_map[tid]
+
+        # Open amount: for clients (411) debit is invoice, credit is payment
+        # For fournisseurs (401) credit is invoice, debit is payment
+        if tiers_type == "client":
+            amount = ligne.debit - ligne.credit
+        else:
+            amount = ligne.credit - ligne.debit
+
+        # Due date: use date_echeance if set, otherwise ecriture date
+        due_date = ligne.date_echeance or ligne.ecriture.date_ecriture
+        days_overdue = (today - due_date).days
+
+        if days_overdue < 0:
+            entry["non_echu"] += amount
+        elif days_overdue <= 30:
+            entry["j_0_30"] += amount
+        elif days_overdue <= 60:
+            entry["j_31_60"] += amount
+        elif days_overdue <= 90:
+            entry["j_61_90"] += amount
+        else:
+            entry["j_plus_90"] += amount
+
+        entry["total"] += amount
+        entry["lignes"].append({
+            "ligne_id": ligne.id,
+            "date_ecriture": ligne.ecriture.date_ecriture.isoformat(),
+            "date_echeance": due_date.isoformat(),
+            "numero_piece": ligne.ecriture.numero_piece,
+            "journal_code": ligne.ecriture.journal.code,
+            "libelle": ligne.libelle or ligne.ecriture.libelle,
+            "montant": str(amount),
+            "days_overdue": days_overdue,
+        })
+
+    # Sort by total descending (biggest debtors / creditors first)
+    result = sorted(tiers_map.values(), key=lambda x: x["total"], reverse=True)
+
+    # Convert Decimals to strings for JSON serialization
+    for entry in result:
+        entry["total"] = str(entry["total"])
+        entry["non_echu"] = str(entry["non_echu"])
+        entry["j_0_30"] = str(entry["j_0_30"])
+        entry["j_31_60"] = str(entry["j_31_60"])
+        entry["j_61_90"] = str(entry["j_61_90"])
+        entry["j_plus_90"] = str(entry["j_plus_90"])
+
+    return result

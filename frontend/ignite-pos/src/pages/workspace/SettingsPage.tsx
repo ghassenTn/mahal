@@ -339,7 +339,13 @@ export default function WorkspaceSettingsPage() {
                   </p>
                   <button
                     type="button"
-                    onClick={() => navigate("/pos", { state: { page: "compta:taxes" } })}
+                    onClick={() => {
+                      if (!settings?.comptabilite_enabled) {
+                        toast.error("Veuillez d'abord activer le module comptabilité dans la section Modules.");
+                        return;
+                      }
+                      navigate("/pos", { state: { page: "compta:taxes" } });
+                    }}
                     className="mt-2 inline-flex items-center gap-1.5 h-[34px] px-4 rounded-lg border border-border bg-background text-[13px] font-semibold text-foreground hover:bg-muted transition-colors shadow-sm"
                   >
                     <ExternalLink size={13} />

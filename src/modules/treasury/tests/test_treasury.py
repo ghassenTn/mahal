@@ -219,6 +219,48 @@ class TestCashSessions:
         # Discrepancy = 45 - 50 = -5
         assert closed.discrepancy == Decimal("-5")
 
+    def test_close_session_generates_accounting_discrepancy(self, shop, user, open_session):
+        """Test that closing a session with a discrepancy generates an accounting entry."""
+        from django.apps import apps
+        if not apps.is_installed("src.modules.comptabilite"):
+            return
+
+        from src.modules.comptabilite.models import CompteGeneral, EcritureComptable
+        from src.modules.comptabilite.services import seed_plan_comptable
+
+        seed_plan_comptable(shop=shop)
+
+        data = CloseSessionIn(
+            counted_amount=Decimal("30"), # Opening is 50, missing 20
+            notes="Missing 20 DT",
+        )
+        session = services.close_session(
+            shop=shop, user=user, session_id=open_session.id, data=data
+        )
+        assert session.discrepancy == Decimal("-20")
+
+        ecriture = EcritureComptable.objects.filter(
+            shop=shop,
+            source_type="cash_session_close",
+            source_id=session.id
+        ).first()
+
+        assert ecriture is not None
+        assert ecriture.total_debit == Decimal("20")
+        assert ecriture.total_credit == Decimal("20")
+
+        lignes = list(ecriture.lignes.all())
+        assert len(lignes) == 2
+
+        compte_658 = CompteGeneral.objects.get(shop=shop, numero="658")
+        compte_531 = CompteGeneral.objects.get(shop=shop, numero="531")
+
+        ligne_debit = next(l for l in lignes if l.debit == Decimal("20"))
+        ligne_credit = next(l for l in lignes if l.credit == Decimal("20"))
+
+        assert ligne_debit.compte == compte_658
+        assert ligne_credit.compte == compte_531
+
     def test_close_already_closed(self, shop, user, open_session):
         data = CloseSessionIn(counted_amount=Decimal("50"))
         services.close_session(

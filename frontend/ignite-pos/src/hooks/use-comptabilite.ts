@@ -731,3 +731,40 @@ export function useDeleteTax() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["comptabilite", "taxes"] }),
   });
 }
+
+// ---------------------------------------------------------------------------
+// Types — Échéancier (Aged Receivables / Payables)
+// ---------------------------------------------------------------------------
+export interface EcheancierLigne {
+  ligne_id: number;
+  date_ecriture: string;
+  date_echeance: string;
+  numero_piece: string;
+  journal_code: string;
+  libelle: string;
+  montant: string;
+  days_overdue: number;
+}
+
+export interface EcheancierTiers {
+  tiers_id: number;
+  tiers_numero: string;
+  tiers_intitule: string;
+  total: string;
+  non_echu: string;
+  j_0_30: string;
+  j_31_60: string;
+  j_61_90: string;
+  j_plus_90: string;
+  lignes: EcheancierLigne[];
+}
+
+// ---------------------------------------------------------------------------
+// Hooks — Échéancier
+// ---------------------------------------------------------------------------
+export function useEcheancier(tiersType: "client" | "fournisseur") {
+  return useQuery<EcheancierTiers[]>({
+    queryKey: ["comptabilite", "echeancier", tiersType],
+    queryFn: () => apiFetch(`/comptabilite/echeancier?tiers_type=${tiersType}`),
+  });
+}
