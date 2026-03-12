@@ -1,20 +1,31 @@
 /**
  * GrandLivreTab — General Ledger view per account.
  * Select a compte then see all its lignes d'écriture.
+ *
+ * Drill-down links:
+ *   - Pièce (numero_piece) → opens invoice detail drawer
+ *   - Tiers badge → opens supplier profile drawer
  */
-import { useState } from "react";
-import { Search, Loader2, Filter } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Search, Loader2, Filter, X, ArrowLeft } from "lucide-react";
 import {
   useComptes,
   useGrandLivre,
   type CompteGeneral,
   type GrandLivreFilters,
 } from "@/hooks/use-comptabilite";
+import { useSuppliers, type Supplier } from "@/hooks/use-achat";
+import { InvoiceDrawerView } from "@/components/comptabilite/InvoiceDrawerView";
+import { SupplierDetailView } from "@/components/achat/SupplierDetailView";
 
 export function GrandLivreTab() {
   const [search, setSearch] = useState("");
   const [selectedCompte, setSelectedCompte] = useState<CompteGeneral | null>(null);
   const [filters, setFilters] = useState<GrandLivreFilters>({});
+
+  // Drill-down state
+  const [selectedInvoiceId, setSelectedInvoiceId] = useState<number | null>(null);
+  const [selectedSupplierId, setSelectedSupplierId] = useState<number | null>(null);
 
   const { data: comptes = [], isLoading: comptesLoading } = useComptes({
     search: search || undefined,
@@ -24,6 +35,12 @@ export function GrandLivreTab() {
   const { data: lignes = [], isLoading: lignesLoading } = useGrandLivre(
     selectedCompte?.id ?? 0,
     filters,
+  );
+
+  // Fetch suppliers to resolve supplier_id → Supplier object for the drawer
+  const { data: suppliers = [] } = useSuppliers();
+  const selectedSupplier: Supplier | undefined = suppliers.find(
+    (s) => s.id === selectedSupplierId,
   );
 
   const fmtAmount = (v: string) => {
@@ -126,6 +143,7 @@ export function GrandLivreTab() {
                   <table className="w-full text-[13px]">
                     <thead>
                       <tr className="bg-muted/40 border-b border-border">
+                        <th className="text-left px-3 py-2 font-semibold">Pièce</th>
                         <th className="text-left px-3 py-2 font-semibold">Libellé</th>
                         <th className="text-left px-3 py-2 font-semibold">Tiers</th>
                         <th className="text-right px-3 py-2 font-semibold w-24">Débit</th>
@@ -137,6 +155,7 @@ export function GrandLivreTab() {
                     <tbody className="divide-y divide-border/50">
                       {/* Report à nouveau */}
                       <tr className="bg-primary/5">
+                        <td className="px-3 py-2 text-muted-foreground">—</td>
                         <td className="px-3 py-2 italic text-muted-foreground font-medium">
                           Report à nouveau
                         </td>
@@ -154,16 +173,55 @@ export function GrandLivreTab() {
                         const d = parseFloat(l.debit);
                         const c = parseFloat(l.credit);
                         solde += d - c;
+
+                        const hasPieceLink =
+                          l.source_type === "purchase_invoice" && l.source_id;
+
+                        const hasTiersLink =
+                          l.compte_tiers_intitule && l.tiers_supplier_id;
+
                         return (
                           <tr key={l.id} className="hover:bg-muted/20 transition-colors">
+                            {/* Pièce — clickable if linked to an invoice */}
+                            <td className="px-3 py-2">
+                              {l.numero_piece ? (
+                                hasPieceLink ? (
+                                  <button
+                                    onClick={() => setSelectedInvoiceId(l.source_id!)}
+                                    className="text-blue-600 dark:text-blue-400 hover:underline font-mono text-[12px] font-medium cursor-pointer bg-transparent border-none p-0"
+                                    title="Voir la facture"
+                                  >
+                                    {l.numero_piece}
+                                  </button>
+                                ) : (
+                                  <span className="font-mono text-[12px] text-muted-foreground">
+                                    {l.numero_piece}
+                                  </span>
+                                )
+                              ) : (
+                                <span className="text-muted-foreground">—</span>
+                              )}
+                            </td>
+                            {/* Libellé */}
                             <td className="px-3 py-2 truncate max-w-[250px]">
                               {l.libelle || l.compte_intitule}
                             </td>
+                            {/* Tiers — clickable if linked to a supplier */}
                             <td className="px-3 py-2">
                               {l.compte_tiers_intitule ? (
-                                <span className="text-[11px] px-1.5 py-0.5 rounded bg-violet-500/10 text-violet-600 dark:text-violet-400 font-medium">
-                                  {l.compte_tiers_intitule}
-                                </span>
+                                hasTiersLink ? (
+                                  <button
+                                    onClick={() => setSelectedSupplierId(l.tiers_supplier_id!)}
+                                    className="text-[11px] px-1.5 py-0.5 rounded bg-violet-500/10 text-violet-600 dark:text-violet-400 font-medium cursor-pointer hover:bg-violet-500/20 hover:underline transition-colors border-none"
+                                    title="Voir la fiche fournisseur"
+                                  >
+                                    {l.compte_tiers_intitule}
+                                  </button>
+                                ) : (
+                                  <span className="text-[11px] px-1.5 py-0.5 rounded bg-violet-500/10 text-violet-600 dark:text-violet-400 font-medium">
+                                    {l.compte_tiers_intitule}
+                                  </span>
+                                )
                               ) : (
                                 <span className="text-muted-foreground">—</span>
                               )}
@@ -192,8 +250,7 @@ export function GrandLivreTab() {
                     </tbody>
                     <tfoot>
                       <tr className="border-t border-border bg-muted/20">
-                        <td className="px-3 py-2 font-semibold">Total</td>
-                        <td></td>
+                        <td className="px-3 py-2 font-semibold" colSpan={3}>Total</td>
                         <td className="px-3 py-2 text-right font-mono font-semibold">
                           {lignes.reduce((s, l) => s + parseFloat(l.debit), 0).toFixed(3)}
                         </td>
@@ -218,6 +275,72 @@ export function GrandLivreTab() {
               Sélectionnez un compte pour voir ses mouvements.
             </div>
           )}
+        </div>
+      </div>
+
+      {/* ── Invoice detail drawer ──────────────────────────── */}
+      {selectedInvoiceId !== null && (
+        <DrawerOverlay onClose={() => setSelectedInvoiceId(null)}>
+          <InvoiceDrawerView invoiceId={selectedInvoiceId} />
+        </DrawerOverlay>
+      )}
+
+      {/* ── Supplier detail drawer ─────────────────────────── */}
+      {selectedSupplierId !== null && selectedSupplier && (
+        <DrawerOverlay onClose={() => setSelectedSupplierId(null)}>
+          <SupplierDetailView
+            supplier={selectedSupplier}
+            onBack={() => setSelectedSupplierId(null)}
+            onViewPurchase={(purchaseId) => {
+              // Close supplier drawer and open invoice drawer
+              setSelectedSupplierId(null);
+              setSelectedInvoiceId(purchaseId);
+            }}
+          />
+        </DrawerOverlay>
+      )}
+    </div>
+  );
+}
+
+
+// ---------------------------------------------------------------------------
+// DrawerOverlay — Slide-over panel
+// ---------------------------------------------------------------------------
+function DrawerOverlay({
+  children,
+  onClose,
+}: {
+  children: React.ReactNode;
+  onClose: () => void;
+}) {
+  // Lock body scroll
+  useEffect(() => {
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, []);
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end">
+      {/* Backdrop */}
+      <div
+        className="absolute inset-0 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200"
+        onClick={onClose}
+      />
+      {/* Panel */}
+      <div className="relative w-full max-w-3xl bg-card border-l border-border shadow-2xl overflow-y-auto animate-in slide-in-from-right duration-300">
+        {/* Close button */}
+        <button
+          onClick={onClose}
+          className="absolute top-4 right-4 z-10 w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+          title="Fermer"
+        >
+          <X size={16} />
+        </button>
+        <div className="p-6">
+          {children}
         </div>
       </div>
     </div>

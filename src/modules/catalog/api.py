@@ -14,9 +14,30 @@ from src.modules.catalog.schemas import (
     ProductModelIn,
     ProductModelOut,
     ProductOut,
+    TaxOutCompact,
 )
 
 router = Router(tags=["Catalog"])
+
+
+# ===========================================================================
+# Taxes (for product form dropdowns — no comptabilite gate)
+# ===========================================================================
+@router.get("/taxes", response=list[TaxOutCompact])
+def list_taxes_for_catalog(
+    request,
+    tax_type: Optional[str] = None,
+):
+    """List active tax codes for product forms. Seeds defaults if needed."""
+    shop = request.user.shop
+    from src.modules.comptabilite import selectors as compta_sel, services as compta_svc
+    from src.modules.comptabilite.models import CompteGeneral, Tax
+    # Ensure plan comptable + default taxes exist
+    if not CompteGeneral.objects.filter(shop=shop).exists():
+        compta_svc.seed_plan_comptable(shop=shop)
+    if not Tax.objects.filter(shop=shop).exists():
+        compta_svc.seed_default_taxes(shop=shop)
+    return compta_sel.get_taxes(shop=shop, tax_type=tax_type, is_active=True)
 
 
 # ===========================================================================

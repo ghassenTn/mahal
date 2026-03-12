@@ -29,6 +29,7 @@ from src.modules.comptabilite.models import (
     LigneEcriture,
     LigneRapprochement,
     RapprochementBancaire,
+    Tax,
 )
 from src.modules.comptabilite.schemas import (
     CompteGeneralIn,
@@ -37,6 +38,8 @@ from src.modules.comptabilite.schemas import (
     JournalIn,
     JournalUpdateIn,
     RapprochementBancaireIn,
+    TaxIn,
+    TaxUpdateIn,
 )
 from src.modules.comptabilite import selectors
 
@@ -183,6 +186,137 @@ def ensure_plan_comptable(*, shop: Shop) -> None:
     """Ensure the shop has its default plan comptable seeded."""
     if not CompteGeneral.objects.filter(shop=shop).exists():
         seed_plan_comptable(shop=shop)
+    # Also seed default taxes if none exist
+    if not Tax.objects.filter(shop=shop).exists():
+        seed_default_taxes(shop=shop)
+
+
+# ===========================================================================
+# Default Taxes seeding
+# ===========================================================================
+DEFAULT_TAXES = [
+    # (name, rate, tax_type, compte_numero, is_default)
+    ("TVA 19% Achat", 19, "deductible", "44566", True),
+    ("TVA 13% Achat", 13, "deductible", "44566", False),
+    ("TVA 7% Achat", 7, "deductible", "44566", False),
+    ("TVA 0% Achat", 0, "deductible", "44566", False),
+    ("TVA 19% Vente", 19, "collectee", "4457", True),
+    ("TVA 13% Vente", 13, "collectee", "4457", False),
+    ("TVA 7% Vente", 7, "collectee", "4457", False),
+    ("TVA 0% Vente", 0, "collectee", "4457", False),
+]
+
+
+def seed_default_taxes(*, shop: Shop) -> None:
+    """Create default tax codes for a shop. Idempotent."""
+    existing_names = set(
+        Tax.objects.filter(shop=shop).values_list("name", flat=True)
+    )
+    taxes_to_create = []
+    for name, rate, tax_type, compte_numero, is_default in DEFAULT_TAXES:
+        if name not in existing_names:
+            compte = CompteGeneral.objects.filter(
+                shop=shop, numero=compte_numero,
+            ).first()
+            if compte:
+                taxes_to_create.append(
+                    Tax(
+                        shop=shop,
+                        name=name,
+                        rate=rate,
+                        tax_type=tax_type,
+                        compte=compte,
+                        is_default=is_default,
+                    )
+                )
+    if taxes_to_create:
+        Tax.objects.bulk_create(taxes_to_create)
+
+
+# ===========================================================================
+# Tax CRUD
+# ===========================================================================
+def create_tax(*, shop: Shop, data: TaxIn) -> Tax:
+    name = data.name.strip()
+    if not name:
+        raise ValidationError("Le nom de la taxe est requis.")
+    if Tax.objects.filter(shop=shop, name=name).exists():
+        raise ValidationError(f"La taxe '{name}' existe déjà.")
+    if data.rate < 0:
+        raise ValidationError("Le taux doit être >= 0.")
+    if data.tax_type not in ("deductible", "collectee"):
+        raise ValidationError("Le type doit être 'deductible' ou 'collectee'.")
+
+    compte = selectors.get_compte_by_id(shop=shop, compte_id=data.compte_id)
+
+    # If marked as default, clear other defaults for same type
+    if data.is_default:
+        Tax.objects.filter(
+            shop=shop, tax_type=data.tax_type, is_default=True,
+        ).update(is_default=False)
+
+    tax = Tax.objects.create(
+        shop=shop,
+        name=name,
+        rate=data.rate,
+        tax_type=data.tax_type,
+        compte=compte,
+        is_default=data.is_default,
+    )
+    return selectors.get_tax_by_id(shop=shop, tax_id=tax.id)
+
+
+def update_tax(*, shop: Shop, tax_id: int, data: TaxUpdateIn) -> Tax:
+    tax = selectors.get_tax_by_id(shop=shop, tax_id=tax_id)
+
+    if data.name is not None:
+        name = data.name.strip()
+        if not name:
+            raise ValidationError("Le nom de la taxe est requis.")
+        if Tax.objects.filter(shop=shop, name=name).exclude(id=tax.id).exists():
+            raise ValidationError(f"La taxe '{name}' existe déjà.")
+        tax.name = name
+
+    if data.rate is not None:
+        if data.rate < 0:
+            raise ValidationError("Le taux doit être >= 0.")
+        tax.rate = data.rate
+
+    if data.tax_type is not None:
+        if data.tax_type not in ("deductible", "collectee"):
+            raise ValidationError("Le type doit être 'deductible' ou 'collectee'.")
+        tax.tax_type = data.tax_type
+
+    if data.compte_id is not None:
+        tax.compte = selectors.get_compte_by_id(shop=shop, compte_id=data.compte_id)
+
+    if data.is_active is not None:
+        tax.is_active = data.is_active
+
+    if data.is_default is not None:
+        if data.is_default:
+            # Clear other defaults for same type
+            effective_type = data.tax_type or tax.tax_type
+            Tax.objects.filter(
+                shop=shop, tax_type=effective_type, is_default=True,
+            ).exclude(id=tax.id).update(is_default=False)
+        tax.is_default = data.is_default
+
+    tax.save()
+    return selectors.get_tax_by_id(shop=shop, tax_id=tax.id)
+
+
+def delete_tax(*, shop: Shop, tax_id: int) -> None:
+    tax = selectors.get_tax_by_id(shop=shop, tax_id=tax_id)
+    # Check if tax is used by any product
+    from src.modules.catalog.models import Product
+    used_sale = Product.objects.filter(shop=shop, sale_tax=tax).exists()
+    used_purchase = Product.objects.filter(shop=shop, purchase_tax=tax).exists()
+    if used_sale or used_purchase:
+        raise ValidationError(
+            "Impossible de supprimer cette taxe : elle est utilisée par un ou plusieurs produits."
+        )
+    tax.delete()
 
 
 # ===========================================================================
@@ -569,20 +703,22 @@ def generate_ecriture_achat(
     supplier_name: str = "Fournisseur divers",
     date_ecriture: Optional[date] = None,
     user: Optional[User] = None,
+    tva_details: Optional[list[dict]] = None,
 ) -> EcritureComptable:
     """
     Automatically generate a journal entry for a purchase invoice.
 
     Débit:  607   (Achat marchandise)   → HT
-    Débit:  44566 (TVA déductible)      → TVA
+    Débit:  44566 (TVA déductible)      → one line per distinct TVA rate
     Débit:  6354  (Droits de timbre)    → timbre (if > 0)
     Crédit: 401   (Fournisseur)         → TTC (= HT + TVA + timbre)
     Crédit: 4472  (Retenue à la source) → RS (if > 0)
 
-    The credit side totals TTC = total_ttc, with:
-      401 credited net_a_payer (TTC - RS)
-      4472 credited RS amount (if any)
-    So debit total = HT + TVA + timbre = TTC = 401 credit + 4472 credit.
+    tva_details: optional list of {"rate": Decimal, "amount": Decimal,
+    "compte_id": int | None} — one entry per distinct TVA rate.
+    When provided, creates separate journal lines per rate for easier
+    tax declaration (case 19%, case 13%, case 7%).
+    Fallback: single TVA line using tva_amount.
     """
     ensure_plan_comptable(shop=shop)
 
@@ -620,7 +756,20 @@ def generate_ecriture_achat(
         ),
     ]
 
-    if tva_amount > 0:
+    # TVA lines — one per distinct rate when breakdown is provided
+    if tva_details:
+        for detail in tva_details:
+            if detail["amount"] > 0:
+                cpt_id = detail.get("compte_id") or compte_44566.id
+                lignes.append(
+                    LigneEcritureIn(
+                        compte_id=cpt_id,
+                        libelle=f"TVA déductible {detail['rate']}% — {ref_label}",
+                        debit=detail["amount"],
+                        credit=Decimal("0"),
+                    )
+                )
+    elif tva_amount > 0:
         lignes.append(
             LigneEcritureIn(
                 compte_id=compte_44566.id,
@@ -977,6 +1126,23 @@ def create_rapprochement(
         shop=shop, compte_id=data.compte_banque_id
     )
 
+    # Only bank accounts (51x) are eligible — not caisse (53x)
+    if not compte_banque.numero.startswith("51"):
+        raise ValidationError(
+            "Le rapprochement bancaire est réservé aux comptes de banque (51x). "
+            "Les comptes de caisse (53x) ne sont pas éligibles."
+        )
+
+    # Must be a leaf/detail account, not a parent
+    has_children = CompteGeneral.objects.filter(
+        shop=shop, numero__startswith=compte_banque.numero,
+    ).exclude(id=compte_banque.id).exists()
+    if has_children:
+        raise ValidationError(
+            f"Le compte {compte_banque.numero} est un compte parent. "
+            "Veuillez sélectionner un compte de détail (ex: 5121)."
+        )
+
     # Check no open reconciliation for same account
     open_existing = RapprochementBancaire.objects.filter(
         shop=shop, compte_banque=compte_banque, status="en_cours"
@@ -1009,17 +1175,19 @@ def create_rapprochement(
         date_fin=data.date_fin,
         solde_releve=data.solde_releve,
         solde_comptable=solde_comptable,
-        ecart=data.solde_releve - solde_comptable,
+        ecart=Decimal("0"),  # will be recalculated after lines are added
         notes=data.notes,
         created_by=user,
     )
 
-    # Pre-populate with all un-reconciled lines for the period
+    # Pre-populate with ALL un-reconciled lines up to date_fin.
+    # This includes entries from before date_debut that weren't
+    # pointed in a previous closed reconciliation (carry-forward).
     lignes = LigneEcriture.objects.filter(
         shop=shop,
         compte=compte_banque,
         ecriture__status="valide",
-        ecriture__date_ecriture__range=(data.date_debut, data.date_fin),
+        ecriture__date_ecriture__lte=data.date_fin,
     ).exclude(
         rapprochements__rapprochement__status="cloture",
         rapprochements__is_pointe=True,
@@ -1036,6 +1204,10 @@ def create_rapprochement(
     ]
     if lr_to_create:
         LigneRapprochement.objects.bulk_create(lr_to_create)
+
+    # Recalculate écart now that all lines are added
+    _recalculate_ecart(rapprochement=rapprochement)
+    rapprochement.refresh_from_db()
 
     return rapprochement
 
@@ -1075,19 +1247,29 @@ def pointer_ligne(
 
 
 def _recalculate_ecart(*, rapprochement: RapprochementBancaire) -> None:
-    """Recalculate the reconciliation discrepancy."""
+    """
+    Recalculate the reconciliation discrepancy.
+
+    Formula:
+      écart = solde_relevé − solde_comptable + Σ(non-pointed lines net)
+
+    Where non-pointed lines net = debit − credit of lines NOT yet checked.
+    When écart == 0 the reconciliation is valid and can be closed.
+    """
     from django.db.models import Sum as DjSum
 
     agg = LigneRapprochement.objects.filter(
-        rapprochement=rapprochement, is_pointe=True
+        rapprochement=rapprochement, is_pointe=False
     ).aggregate(
         total_d=DjSum("ligne_ecriture__debit"),
         total_c=DjSum("ligne_ecriture__credit"),
     )
-    solde_pointe = (agg["total_d"] or Decimal("0")) - (
+    sum_non_pointed = (agg["total_d"] or Decimal("0")) - (
         agg["total_c"] or Decimal("0")
     )
-    rapprochement.ecart = rapprochement.solde_releve - solde_pointe
+    rapprochement.ecart = (
+        rapprochement.solde_releve - rapprochement.solde_comptable + sum_non_pointed
+    )
     rapprochement.save(update_fields=["ecart", "updated_at"])
 
 
@@ -1095,12 +1277,27 @@ def _recalculate_ecart(*, rapprochement: RapprochementBancaire) -> None:
 def cloturer_rapprochement(
     *, shop: Shop, rapprochement_id: int
 ) -> RapprochementBancaire:
-    """Close a bank reconciliation session."""
+    """
+    Close a bank reconciliation session.
+    Only allowed when écart == 0 (Solde Rapproché == Solde du Relevé).
+    """
     rapprochement = selectors.get_rapprochement_by_id(
         shop=shop, rapprochement_id=rapprochement_id
     )
     if rapprochement.status == "cloture":
         raise ValidationError("Ce rapprochement est déjà clôturé.")
+
+    # Recalculate to be sure
+    _recalculate_ecart(rapprochement=rapprochement)
+    rapprochement.refresh_from_db()
+
+    if rapprochement.ecart != Decimal("0"):
+        raise ValidationError(
+            "Impossible de clôturer : l'écart n'est pas nul "
+            f"({rapprochement.ecart}). "
+            "Vérifiez que toutes les lignes correspondant au relevé "
+            "sont pointées."
+        )
 
     rapprochement.status = "cloture"
     rapprochement.save(update_fields=["status", "updated_at"])

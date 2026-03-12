@@ -1045,7 +1045,6 @@ def create_purchase_invoice(
         supplier_invoice_number=data.supplier_invoice_number.strip(),
         status=PurchaseInvoice.Status.DRAFT,
         notes=data.notes.strip(),
-        tva_rate=data.tva_rate,
         timbre_fiscal=data.timbre_fiscal,
         created_by=created_by,
     )
@@ -1053,6 +1052,7 @@ def create_purchase_invoice(
     invoice.goods_receipts.set(receipts)
 
     total_ht = Decimal("0")
+    total_tva = Decimal("0")
     for item_data in data.items:
         from src.modules.catalog.selectors import get_product_by_id
 
@@ -1073,6 +1073,17 @@ def create_purchase_invoice(
                 )
 
         item_total = item_data.unit_cost * item_data.quantity
+
+        # Resolve TVA rate: explicit > product.purchase_tax > 0
+        if item_data.tva_rate is not None:
+            item_tva_rate = item_data.tva_rate
+        elif product.purchase_tax:
+            item_tva_rate = product.purchase_tax.rate
+        else:
+            item_tva_rate = Decimal("0")
+
+        item_tva_amount = (item_total * item_tva_rate / Decimal("100")).quantize(Decimal("0.001"))
+
         PurchaseInvoiceItem.objects.create(
             shop=shop,
             invoice=invoice,
@@ -1081,11 +1092,14 @@ def create_purchase_invoice(
             quantity=item_data.quantity,
             unit_cost=item_data.unit_cost,
             total_cost=item_total,
+            tva_rate=item_tva_rate,
+            tva_amount=item_tva_amount,
         )
         total_ht += item_total
+        total_tva += item_tva_amount
 
     # Calculate tax breakdown + RS
-    tva_amount = (total_ht * data.tva_rate / Decimal("100")).quantize(Decimal("0.001"))
+    tva_amount = total_tva
     total_ttc = total_ht + tva_amount + data.timbre_fiscal
     rs_rate = data.rs_rate
     rs_amount = (total_ht * rs_rate / Decimal("100")).quantize(Decimal("0.001")) if rs_rate > 0 else Decimal("0")
@@ -1141,6 +1155,21 @@ def confirm_purchase_invoice(*, shop: Shop, invoice_id: int) -> PurchaseInvoice:
     if shop.comptabilite_enabled:
         try:
             from src.modules.comptabilite.services import generate_ecriture_achat
+
+            # Build per-rate TVA breakdown from invoice items
+            tva_by_rate: dict[Decimal, dict] = {}
+            for item in invoice.items.select_related("product__purchase_tax__compte").all():
+                rate = item.tva_rate
+                if rate not in tva_by_rate:
+                    # Use the product's purchase_tax compte if available
+                    compte_id = None
+                    if item.product.purchase_tax and item.product.purchase_tax.compte_id:
+                        compte_id = item.product.purchase_tax.compte_id
+                    tva_by_rate[rate] = {"rate": rate, "amount": Decimal("0"), "compte_id": compte_id}
+                tva_by_rate[rate]["amount"] += item.tva_amount
+
+            tva_details = sorted(tva_by_rate.values(), key=lambda d: d["rate"], reverse=True)
+
             generate_ecriture_achat(
                 shop=shop,
                 purchase_id=invoice.id,
@@ -1153,6 +1182,7 @@ def confirm_purchase_invoice(*, shop: Shop, invoice_id: int) -> PurchaseInvoice:
                 supplier_id=invoice.supplier_id,
                 supplier_name=invoice.supplier.name if invoice.supplier else "Fournisseur divers",
                 date_ecriture=invoice.confirmed_at.date() if invoice.confirmed_at else None,
+                tva_details=tva_details,
             )
         except Exception:
             # Don't block the invoice confirmation if comptabilité fails

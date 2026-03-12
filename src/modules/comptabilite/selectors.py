@@ -20,7 +20,31 @@ from src.modules.comptabilite.models import (
     LigneEcriture,
     LigneRapprochement,
     RapprochementBancaire,
+    Tax,
 )
+
+
+# ===========================================================================
+# Tax selectors
+# ===========================================================================
+def get_taxes(
+    *,
+    shop: Shop,
+    tax_type: Optional[str] = None,
+    is_active: Optional[bool] = None,
+) -> QuerySet[Tax]:
+    qs = Tax.objects.filter(shop=shop).select_related("compte")
+    if tax_type:
+        qs = qs.filter(tax_type=tax_type)
+    if is_active is not None:
+        qs = qs.filter(is_active=is_active)
+    return qs
+
+
+def get_tax_by_id(*, shop: Shop, tax_id: int) -> Tax:
+    return get_object_or_404(
+        Tax.objects.select_related("compte"), shop=shop, id=tax_id,
+    )
 
 
 # ===========================================================================

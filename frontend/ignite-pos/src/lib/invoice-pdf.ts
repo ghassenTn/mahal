@@ -262,6 +262,8 @@ export function printInvoice(
         <th class="center" style="width:60px">Qté</th>
         <th class="num" style="width:100px">P.U. HT (${cur})</th>
         <th class="num" style="width:100px">Total HT (${cur})</th>
+        <th class="num" style="width:60px">TVA%</th>
+        <th class="num" style="width:100px">TVA (${cur})</th>
       </tr>
     </thead>
     <tbody>
@@ -272,6 +274,8 @@ export function printInvoice(
         <td class="center">${item.quantity}</td>
         <td class="num">${fmt(item.unit_cost)}</td>
         <td class="num">${fmt(item.total_cost)}</td>
+        <td class="num">${Number(item.tva_rate)}%</td>
+        <td class="num">${fmt(item.tva_amount)}</td>
       </tr>`).join("")}
     </tbody>
   </table>
@@ -284,7 +288,7 @@ export function printInvoice(
         <td>${fmt(invoice.total_ht)} ${cur}</td>
       </tr>
       <tr>
-        <td>TVA (${Number(invoice.tva_rate)}%)</td>
+        <td>TVA</td>
         <td>${fmt(invoice.tva_amount)} ${cur}</td>
       </tr>
       <tr>

@@ -54,6 +54,7 @@ from src.modules.achat.api import router as achat_router
 from src.modules.dashboard.api import router as dashboard_router
 from src.modules.treasury.api import router as treasury_router
 from src.modules.comptabilite.api import router as comptabilite_router
+from src.modules.sav.api import router as sav_router
 
 api.add_router("/auth/", auth_router)
 api.add_router("/catalog/", catalog_router)
@@ -63,6 +64,7 @@ api.add_router("/achat/", achat_router)
 api.add_router("/dashboard/", dashboard_router)
 api.add_router("/treasury/", treasury_router)
 api.add_router("/comptabilite/", comptabilite_router)
+api.add_router("/sav/", sav_router)
 
 urlpatterns = [
     path("admin/", admin.site.urls),

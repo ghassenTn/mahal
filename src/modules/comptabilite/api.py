@@ -30,6 +30,9 @@ from src.modules.comptabilite.schemas import (
     PointageLigneIn,
     RapprochementBancaireIn,
     RapprochementBancaireOut,
+    TaxIn,
+    TaxOut,
+    TaxUpdateIn,
 )
 
 router = Router(tags=["Comptabilité"])
@@ -112,6 +115,52 @@ def seed_plan_comptable(request):
     _check_enabled(shop)
     services.seed_plan_comptable(shop=shop)
     return {"status": "ok", "message": "Plan comptable initialisé."}
+
+
+# ===========================================================================
+# Taxes (Tax Codes)
+# ===========================================================================
+@router.get("/taxes", response=list[TaxOut])
+def list_taxes(
+    request,
+    tax_type: Optional[str] = None,
+    is_active: Optional[bool] = None,
+):
+    shop = request.user.shop
+    _ensure_setup(shop)
+    return selectors.get_taxes(
+        shop=shop, tax_type=tax_type, is_active=is_active,
+    )
+
+
+@router.get("/taxes/{tax_id}", response=TaxOut)
+def get_tax(request, tax_id: int):
+    shop = request.user.shop
+    _check_enabled(shop)
+    return selectors.get_tax_by_id(shop=shop, tax_id=tax_id)
+
+
+@router.post("/taxes", response={201: TaxOut})
+def create_tax(request, payload: TaxIn):
+    shop = request.user.shop
+    _check_enabled(shop)
+    tax = services.create_tax(shop=shop, data=payload)
+    return 201, tax
+
+
+@router.put("/taxes/{tax_id}", response=TaxOut)
+def update_tax(request, tax_id: int, payload: TaxUpdateIn):
+    shop = request.user.shop
+    _check_enabled(shop)
+    return services.update_tax(shop=shop, tax_id=tax_id, data=payload)
+
+
+@router.delete("/taxes/{tax_id}", response={204: None})
+def delete_tax(request, tax_id: int):
+    shop = request.user.shop
+    _check_enabled(shop)
+    services.delete_tax(shop=shop, tax_id=tax_id)
+    return 204, None
 
 
 # ===========================================================================

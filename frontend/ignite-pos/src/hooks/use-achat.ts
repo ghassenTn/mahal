@@ -415,6 +415,7 @@ export interface PurchaseInvoiceItemIn {
   product_id: number;
   quantity: number;
   unit_cost: number;
+  tva_rate?: number | null;
 }
 
 export interface PurchaseInvoiceItemOut {
@@ -425,6 +426,8 @@ export interface PurchaseInvoiceItemOut {
   quantity: number;
   unit_cost: string;
   total_cost: string;
+  tva_rate: string;
+  tva_amount: string;
 }
 
 export interface PurchaseInvoiceIn {
@@ -432,7 +435,6 @@ export interface PurchaseInvoiceIn {
   items: PurchaseInvoiceItemIn[];
   notes?: string;
   supplier_invoice_number?: string;
-  tva_rate?: number;
   timbre_fiscal?: number;
   rs_rate?: number;
 }
@@ -483,7 +485,6 @@ export interface PurchaseInvoiceOut {
   supplier_rc_number: string;
   status: InvoiceStatus;
   total_ht: string;
-  tva_rate: string;
   tva_amount: string;
   timbre_fiscal: string;
   rs_rate: string;

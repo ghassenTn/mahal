@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { Search, Bell, Sun, Moon, Loader2, X, ScanBarcode, Check, AlertCircle } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useAuth } from "@/hooks/use-auth";
@@ -58,6 +58,7 @@ const Index = () => {
   const { theme, setTheme } = useTheme();
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const { data: settings } = useSettings();
   const purchaseWorkflow = settings?.purchase_workflow ?? "simplified";
   const tabsEnabled = settings?.tabs_enabled ?? false;
@@ -190,6 +191,16 @@ const Index = () => {
     window.addEventListener("keydown", handleGlobalKey);
     return () => window.removeEventListener("keydown", handleGlobalKey);
   }, [handleGlobalKey]);
+
+  // Navigate to a specific page if passed via router state (e.g. from workspace settings)
+  useEffect(() => {
+    const target = (location.state as any)?.page;
+    if (target && typeof target === "string") {
+      setActivePage(target);
+      // Clear state so it doesn't re-trigger on re-renders
+      navigate(location.pathname, { replace: true, state: {} });
+    }
+  }, [location.state]);
 
   // ── Cart logic ────────────────────────────────────────────────
   const addToCart = (product: Product) => {

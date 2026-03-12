@@ -213,7 +213,7 @@ export function InvoiceDetailView({
                 <span className="tabular-nums">{Number(invoice.total_ht).toFixed(3)} {cur}</span>
               </div>
               <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">TVA ({Number(invoice.tva_rate)}%)</span>
+                <span className="text-muted-foreground">TVA</span>
                 <span className="tabular-nums">{Number(invoice.tva_amount).toFixed(3)} {cur}</span>
               </div>
               <div className="flex items-center justify-between text-sm">
@@ -323,6 +323,8 @@ export function InvoiceDetailView({
                     <th className="text-center px-3 py-2.5 font-semibold w-20">Qté</th>
                     <th className="text-right px-3 py-2.5 font-semibold w-24">P.U. HT</th>
                     <th className="text-right px-3 py-2.5 font-semibold w-24">Total HT</th>
+                    <th className="text-right px-3 py-2.5 font-semibold w-20">TVA%</th>
+                    <th className="text-right px-3 py-2.5 font-semibold w-24">TVA</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/50">
@@ -338,6 +340,12 @@ export function InvoiceDetailView({
                       <td className="px-3 py-3 text-right font-semibold tabular-nums">
                         {Number(item.total_cost).toFixed(3)} {cur}
                       </td>
+                      <td className="px-3 py-3 text-right tabular-nums text-muted-foreground">
+                        {Number(item.tva_rate)}%
+                      </td>
+                      <td className="px-3 py-3 text-right tabular-nums">
+                        {Number(item.tva_amount).toFixed(3)} {cur}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -349,17 +357,13 @@ export function InvoiceDetailView({
                     <td className="px-3 pt-3 text-right text-sm tabular-nums">
                       {Number(invoice.total_ht).toFixed(3)} {cur}
                     </td>
-                  </tr>
-                  <tr>
-                    <td colSpan={3} className="px-3 pt-1 text-right text-sm text-muted-foreground">
-                      TVA ({Number(invoice.tva_rate)}%)
-                    </td>
-                    <td className="px-3 pt-1 text-right text-sm tabular-nums">
+                    <td className="px-3 pt-3 text-right text-sm text-muted-foreground">TVA</td>
+                    <td className="px-3 pt-3 text-right text-sm tabular-nums">
                       {Number(invoice.tva_amount).toFixed(3)} {cur}
                     </td>
                   </tr>
                   <tr>
-                    <td colSpan={3} className="px-3 pt-1 text-right text-sm text-muted-foreground">
+                    <td colSpan={5} className="px-3 pt-1 text-right text-sm text-muted-foreground">
                       Timbre fiscal
                     </td>
                     <td className="px-3 pt-1 text-right text-sm tabular-nums">
@@ -367,7 +371,7 @@ export function InvoiceDetailView({
                     </td>
                   </tr>
                   <tr className="border-t border-border">
-                    <td colSpan={3} className="px-3 pt-3 text-right text-sm font-semibold text-foreground">
+                    <td colSpan={5} className="px-3 pt-3 text-right text-sm font-semibold text-foreground">
                       Total TTC
                     </td>
                     <td className="px-3 pt-3 text-right text-sm font-bold text-primary tabular-nums">
@@ -377,7 +381,7 @@ export function InvoiceDetailView({
                   {Number(invoice.rs_amount) > 0 && (
                     <>
                       <tr>
-                        <td colSpan={3} className="px-3 pt-1 text-right text-sm text-destructive">
+                        <td colSpan={5} className="px-3 pt-1 text-right text-sm text-destructive">
                           RS ({Number(invoice.rs_rate)}%)
                         </td>
                         <td className="px-3 pt-1 text-right text-sm tabular-nums text-destructive">
@@ -385,7 +389,7 @@ export function InvoiceDetailView({
                         </td>
                       </tr>
                       <tr className="border-t border-border">
-                        <td colSpan={3} className="px-3 pt-3 text-right text-sm font-semibold text-foreground">
+                        <td colSpan={5} className="px-3 pt-3 text-right text-sm font-semibold text-foreground">
                           Net à payer
                         </td>
                         <td className="px-3 pt-3 text-right text-sm font-bold text-foreground tabular-nums">

@@ -9,7 +9,16 @@ from src.modules.comptabilite.models import (
     LigneEcriture,
     LigneRapprochement,
     RapprochementBancaire,
+    Tax,
 )
+
+
+@admin.register(Tax)
+class TaxAdmin(admin.ModelAdmin):
+    list_display = ("name", "rate", "tax_type", "compte", "is_active", "is_default", "shop")
+    list_filter = ("shop", "tax_type", "is_active", "is_default")
+    search_fields = ("name",)
+    ordering = ("tax_type", "rate")
 
 
 @admin.register(CompteGeneral)

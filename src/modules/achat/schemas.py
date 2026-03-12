@@ -300,6 +300,7 @@ class PurchaseInvoiceItemIn(Schema):
     product_id: int
     quantity: int = 1
     unit_cost: Decimal
+    tva_rate: Optional[Decimal] = None  # If None, auto-resolved from product.purchase_tax
 
 
 class PurchaseInvoiceItemOut(Schema):
@@ -310,6 +311,8 @@ class PurchaseInvoiceItemOut(Schema):
     quantity: int
     unit_cost: Decimal
     total_cost: Decimal
+    tva_rate: Decimal
+    tva_amount: Decimal
 
     @staticmethod
     def resolve_product_name(obj) -> str:
@@ -322,7 +325,6 @@ class PurchaseInvoiceIn(Schema):
     items: list[PurchaseInvoiceItemIn]
     notes: str = ""
     supplier_invoice_number: str = ""
-    tva_rate: Decimal = Decimal("19")
     timbre_fiscal: Decimal = Decimal("1")
     rs_rate: Decimal = Decimal("0")
 
@@ -340,7 +342,6 @@ class PurchaseInvoiceOut(Schema):
     supplier_rc_number: str = ""
     status: str
     total_ht: Decimal
-    tva_rate: Decimal
     tva_amount: Decimal
     timbre_fiscal: Decimal
     rs_rate: Decimal

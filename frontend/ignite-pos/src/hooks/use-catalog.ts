@@ -53,6 +53,23 @@ export interface ProductModelIn {
   description?: string;
 }
 
+export interface TaxRef {
+  id: number;
+  name: string;
+  rate: string;
+  tax_type: "deductible" | "collectee";
+}
+
+export interface CatalogTax {
+  id: number;
+  name: string;
+  rate: string;
+  tax_type: "deductible" | "collectee";
+  is_default: boolean;
+  compte_numero: string;
+  compte_intitule: string;
+}
+
 export interface Product {
   id: number;
   barcode: string;
@@ -60,7 +77,7 @@ export interface Product {
   product_type: "standard" | "serialized";
   product_model: ProductModel | null;
   category: Category | null;
-  price: string; // Decimal comes as string from backend
+  price: string;
   cost_price: string;
   color: string;
   ram: string;
@@ -68,6 +85,8 @@ export interface Product {
   image: string | null;
   is_serialized: boolean;
   stock_qty: number;
+  sale_tax: TaxRef | null;
+  purchase_tax: TaxRef | null;
   trashed_at: string | null;
   created_at: string;
   updated_at: string;
@@ -83,6 +102,8 @@ export interface ProductIn {
   color?: string;
   ram?: string;
   storage?: string;
+  sale_tax_id?: number | null;
+  purchase_tax_id?: number | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -366,5 +387,18 @@ export function useDeleteProductImage() {
     mutationFn: (id: number) =>
       apiFetch<Product>(`/catalog/products/${id}/image`, { method: "DELETE" }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["products"] }),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Hooks — Catalog Taxes (for product form dropdowns)
+// ---------------------------------------------------------------------------
+export function useCatalogTaxes(taxType?: "deductible" | "collectee") {
+  const params = new URLSearchParams();
+  if (taxType) params.set("tax_type", taxType);
+  const qs = params.toString();
+  return useQuery<CatalogTax[]>({
+    queryKey: ["catalog-taxes", taxType ?? "all"],
+    queryFn: () => apiFetch(`/catalog/taxes${qs ? `?${qs}` : ""}`),
   });
 }

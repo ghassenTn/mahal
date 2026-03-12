@@ -24,6 +24,64 @@ def _today():
 
 
 # ===========================================================================
+# 0. Tax  (Codes Taxes – TVA Déductible / Collectée)
+# ===========================================================================
+class Tax(TenantAwareModel):
+    """
+    Tax code linking a TVA rate to its direction (purchase / sale)
+    and the corresponding general ledger account.
+
+    Examples:
+      - TVA 19% Achat   → rate=19, tax_type=deductible, compte=44566
+      - TVA 19% Vente   → rate=19, tax_type=collectee,  compte=4457
+      - TVA 7%  Vente   → rate=7,  tax_type=collectee,  compte=4457
+    """
+
+    class TaxType(models.TextChoices):
+        DEDUCTIBLE = "deductible", "Déductible (Achat)"
+        COLLECTEE = "collectee", "Collectée (Vente)"
+
+    name = models.CharField(
+        max_length=100,
+        help_text="Nom de la taxe (ex: TVA 19% Achat).",
+    )
+    rate = models.DecimalField(
+        max_digits=5, decimal_places=2,
+        help_text="Taux en pourcentage (ex: 19, 13, 7, 0).",
+    )
+    tax_type = models.CharField(
+        max_length=15,
+        choices=TaxType.choices,
+        help_text="Sens : Déductible (achat) ou Collectée (vente).",
+    )
+    compte = models.ForeignKey(
+        "comptabilite.CompteGeneral",
+        on_delete=models.PROTECT,
+        related_name="taxes",
+        help_text="Compte comptable lié (ex: 44566 TVA déductible, 4457 TVA collectée).",
+    )
+    is_active = models.BooleanField(default=True)
+    is_default = models.BooleanField(
+        default=False,
+        help_text="Taxe par défaut pour ce type (achat ou vente).",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["tax_type", "rate", "name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["shop", "name"],
+                name="unique_tax_name_per_shop",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.rate}%)"
+
+
+# ===========================================================================
 # 1. CompteGeneral  (Plan Comptable – Chart of Accounts)
 # ===========================================================================
 class CompteGeneral(TenantAwareModel):

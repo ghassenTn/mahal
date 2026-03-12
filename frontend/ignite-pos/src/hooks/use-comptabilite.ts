@@ -113,6 +113,12 @@ export interface LigneEcritureOut {
   lettre: string;
   is_lettre: boolean;
   date_echeance: string | null;
+  // Drill-down fields
+  ecriture_id: number;
+  numero_piece: string;
+  source_type: string;
+  source_id: number | null;
+  tiers_supplier_id: number | null;
 }
 
 export interface EcritureComptableOut {
@@ -176,10 +182,12 @@ export interface RapprochementBancaireOut {
   id: number;
   compte_banque_id: number;
   compte_banque_numero: string;
+  compte_banque_intitule: string;
   date_debut: string;
   date_fin: string;
   solde_releve: string;
   solde_comptable: string;
+  solde_pointe: string;
   ecart: string;
   status: string;
   notes: string;
@@ -191,6 +199,7 @@ export interface LigneRapprochementOut {
   id: number;
   ligne_ecriture_id: number;
   date_ecriture: string;
+  numero_piece: string;
   libelle: string;
   debit: string;
   credit: string;
@@ -209,6 +218,40 @@ export interface BalanceCompteOut {
   total_debit: string;
   total_credit: string;
   solde: string;
+}
+
+// ---------------------------------------------------------------------------
+// Types — Tax (Codes Taxes)
+// ---------------------------------------------------------------------------
+export interface TaxOut {
+  id: number;
+  name: string;
+  rate: string;
+  tax_type: string;       // deductible | collectee
+  compte_id: number;
+  compte_numero: string;
+  compte_intitule: string;
+  is_active: boolean;
+  is_default: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TaxIn {
+  name: string;
+  rate: string;
+  tax_type: string;
+  compte_id: number;
+  is_default?: boolean;
+}
+
+export interface TaxUpdateIn {
+  name?: string;
+  rate?: string;
+  tax_type?: string;
+  compte_id?: number;
+  is_active?: boolean;
+  is_default?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -637,5 +680,54 @@ export function useCloturerRapprochement() {
       qc.invalidateQueries({ queryKey: ["comptabilite", "rapprochement", id] });
       qc.invalidateQueries({ queryKey: ["comptabilite", "rapprochements"] });
     },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Hooks — Taxes
+// ---------------------------------------------------------------------------
+export function useTaxes(filters?: { tax_type?: string; is_active?: boolean }) {
+  return useQuery<TaxOut[]>({
+    queryKey: ["comptabilite", "taxes", filters],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (filters?.tax_type) params.set("tax_type", filters.tax_type);
+      if (filters?.is_active !== undefined) params.set("is_active", String(filters.is_active));
+      const qs = params.toString();
+      return apiFetch(`/comptabilite/taxes${qs ? `?${qs}` : ""}`);
+    },
+  });
+}
+
+export function useCreateTax() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: TaxIn) =>
+      apiFetch<TaxOut>("/comptabilite/taxes", {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["comptabilite", "taxes"] }),
+  });
+}
+
+export function useUpdateTax() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: number; data: TaxUpdateIn }) =>
+      apiFetch<TaxOut>(`/comptabilite/taxes/${id}`, {
+        method: "PUT",
+        body: JSON.stringify(data),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["comptabilite", "taxes"] }),
+  });
+}
+
+export function useDeleteTax() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) =>
+      apiFetch(`/comptabilite/taxes/${id}`, { method: "DELETE" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["comptabilite", "taxes"] }),
   });
 }

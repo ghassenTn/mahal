@@ -40,3 +40,6 @@ htmlcov/
 .coverage
 .coverage.*
 coverage.xml
+
+# testsprite
+testsprite_tests/

@@ -1,14 +1,15 @@
 import { useRef, useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/use-auth";
 import { useSettings, useUpdateSettings, useUploadIcon, useDeleteIcon } from "@/hooks/use-settings";
+import { useCatalogTaxes } from "@/hooks/use-catalog";
 import { MEDIA_BASE } from "@/lib/api";
 import {
   Loader2,
   Trash2,
   ImageIcon,
-  X,
-  Plus,
   Copy,
+  ExternalLink,
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
@@ -20,6 +21,8 @@ export default function WorkspaceSettingsPage() {
   const uploadIcon = useUploadIcon();
   const deleteIcon = useDeleteIcon();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const navigate = useNavigate();
+  const { data: saleTaxes = [] } = useCatalogTaxes("collectee");
 
   const [shopName, setShopName] = useState(user?.shop_name ?? "");
   const [language, setLanguage] = useState("fr");
@@ -236,8 +239,8 @@ export default function WorkspaceSettingsPage() {
           </p>
         </div>
 
-        <div className="bg-card border border-border rounded-[12px] shadow-sm p-5 sm:p-6 overflow-hidden">
-          <div className="flex items-center justify-between">
+        <div className="bg-card border border-border rounded-[12px] shadow-sm p-5 sm:p-6 overflow-hidden flex flex-col divide-y divide-border">
+          <div className="flex items-center justify-between pb-4">
             <div className="pr-6">
               <label className="text-[14px] font-semibold text-foreground block">Comptabilité</label>
               <p className="text-[13px] text-muted-foreground mt-0.5">
@@ -247,6 +250,20 @@ export default function WorkspaceSettingsPage() {
             <Switch
               checked={settings?.comptabilite_enabled ?? false}
               onCheckedChange={(c) => updateSettings.mutate({ comptabilite_enabled: c }, { onSuccess: () => toast.success("Mise à jour réussie") })}
+              disabled={updateSettings.isPending}
+            />
+          </div>
+
+          <div className="flex items-center justify-between pt-4">
+            <div className="pr-6">
+              <label className="text-[14px] font-semibold text-foreground block">SAV / Réparations</label>
+              <p className="text-[13px] text-muted-foreground mt-0.5">
+                Gestion des tickets de réparation, suivi des appareils, statuts et historique.
+              </p>
+            </div>
+            <Switch
+              checked={settings?.sav_enabled ?? false}
+              onCheckedChange={(c) => updateSettings.mutate({ sav_enabled: c }, { onSuccess: () => toast.success("Mise à jour réussie") })}
               disabled={updateSettings.isPending}
             />
           </div>
@@ -304,14 +321,30 @@ export default function WorkspaceSettingsPage() {
                   <select
                     value={settings.tva_default_rate}
                     onChange={(e) => updateSettings.mutate({ tva_default_rate: Number(e.target.value) })}
-                    className="h-[36px] w-24 px-3 rounded-lg border border-border bg-background text-[13px] focus:outline-none focus:ring-2 focus:ring-ring"
+                    className="h-[36px] min-w-[180px] px-3 rounded-lg border border-border bg-background text-[13px] focus:outline-none focus:ring-2 focus:ring-ring"
                   >
-                    {(settings.tva_rates ?? []).map((r) => <option key={r} value={r}>{r}%</option>)}
+                    {saleTaxes.map((t) => (
+                      <option key={t.id} value={Number(t.rate)}>
+                        {t.name} ({Number(t.rate)}%)
+                      </option>
+                    ))}
+                    {saleTaxes.length === 0 && (
+                      <option value={settings.tva_default_rate}>{settings.tva_default_rate}%</option>
+                    )}
                   </select>
                 </div>
-                <div>
-                  <label className="text-[13px] font-semibold text-foreground block mb-2">Liste des taux configurés</label>
-                  <TvaRatesEditor rates={settings.tva_rates ?? []} onUpdate={(r) => updateSettings.mutate({ tva_rates: r })} disabled={updateSettings.isPending} />
+                <div className="pt-3 border-t border-border/50">
+                  <p className="text-[13px] text-muted-foreground">
+                    Vos taux de TVA sont gérés dans le module comptable.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => navigate("/pos", { state: { page: "compta:taxes" } })}
+                    className="mt-2 inline-flex items-center gap-1.5 h-[34px] px-4 rounded-lg border border-border bg-background text-[13px] font-semibold text-foreground hover:bg-muted transition-colors shadow-sm"
+                  >
+                    <ExternalLink size={13} />
+                    Gérer les codes taxes
+                  </button>
                 </div>
               </div>
             )}
@@ -419,52 +452,6 @@ function CompanyIdentityForm() {
         >
           {updateSettings.isPending && <Loader2 size={14} className="animate-spin" />}
           Sauvegarder
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function TvaRatesEditor({ rates, onUpdate, disabled }: { rates: number[]; onUpdate: (r: number[]) => void; disabled: boolean }) {
-  const [newRate, setNewRate] = useState("");
-
-  const addRate = () => {
-    const val = Number(newRate);
-    if (isNaN(val) || val < 0) return;
-    if (rates.includes(val)) return toast.error("Ce taux existe déjà");
-    onUpdate([...rates, val].sort((a, b) => b - a));
-    setNewRate("");
-  };
-
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap gap-2">
-        {rates.slice().sort((a, b) => b - a).map((r) => (
-          <span key={r} className="inline-flex items-center gap-1.5 px-2.5 h-[28px] rounded-md bg-muted border border-border text-[12px] font-semibold text-foreground">
-            {r}%
-            <button
-              onClick={() => onUpdate(rates.filter((x) => x !== r))}
-              disabled={disabled}
-              className="text-muted-foreground hover:text-destructive transition-colors disabled:opacity-50"
-            >
-              <X size={12} />
-            </button>
-          </span>
-        ))}
-      </div>
-      <div className="flex items-center gap-2">
-        <input
-          type="number" step="0.1" min={0} max={100} value={newRate}
-          onChange={(e) => setNewRate(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addRate())}
-          placeholder="Taux (ex: 19)"
-          className="h-[32px] w-[100px] px-3 rounded-md border border-border bg-background text-[13px] focus:outline-none focus:ring-1 focus:ring-ring"
-        />
-        <button
-          onClick={addRate} disabled={disabled || !newRate}
-          className="h-[32px] px-3 rounded-md text-[13px] font-semibold bg-muted border border-border hover:bg-muted/80 text-foreground transition-colors disabled:opacity-50"
-        >
-          <Plus size={14} className="inline mr-1" /> Ajouter
         </button>
       </div>
     </div>

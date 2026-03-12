@@ -89,6 +89,11 @@ class Shop(models.Model):
         default=False,
         help_text="Activer le module Comptabilité (plan comptable, écritures, lettrage, rapprochement).",
     )
+    # ── SAV (Service After-Sales / Repairs) ──
+    sav_enabled = models.BooleanField(
+        default=False,
+        help_text="Activer le module SAV / Réparations (gestion des tickets de réparation).",
+    )
     # ── Fiscal settings ──
     tva_enabled = models.BooleanField(
         default=True,

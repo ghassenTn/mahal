@@ -15,7 +15,6 @@ import {
   Banknote,
   Smartphone,
   ScanBarcode,
-  Filter,
   Printer,
   FileDown,
   RotateCcw,
@@ -100,6 +99,45 @@ function PaymentIcon({ method, size = 12 }: { method: string; size?: number }) {
 function paymentLabel(method: string) {
   return paymentMeta[method]?.label ?? method;
 }
+
+type StatusFilter = "" | "completed" | "draft" | "returned";
+
+const STATUS_SECTIONS: {
+  value: StatusFilter;
+  label: string;
+  icon: typeof Receipt;
+  description: string;
+  countKey: "all" | "completed" | "draft" | "returned";
+}[] = [
+  {
+    value: "",
+    label: "Toutes les ventes",
+    icon: Receipt,
+    description: "Vue globale des tickets, factures et retours enregistrés.",
+    countKey: "all",
+  },
+  {
+    value: "completed",
+    label: "Complétées",
+    icon: UserCheck,
+    description: "Ventes finalisées et encaissées avec succès.",
+    countKey: "completed",
+  },
+  {
+    value: "draft",
+    label: "Brouillons",
+    icon: Clock,
+    description: "Ventes encore incomplètes ou en attente de validation.",
+    countKey: "draft",
+  },
+  {
+    value: "returned",
+    label: "Retournées",
+    icon: RotateCcw,
+    description: "Ventes ayant fait l'objet d'un retour ou d'un remboursement.",
+    countKey: "returned",
+  },
+];
 
 // ── Pagination Controls (reusable) ──────────────────────────────
 
@@ -807,16 +845,8 @@ export function SalesHistoryPage({ hideTitle = false }: { hideTitle?: boolean } 
   const totalRevenue = sales.reduce((s, v) => s + parseFloat(v.total), 0);
   const completedCount = sales.filter((s) => s.status === "completed").length;
 
-  const statusOptions: {
-    value: StatusFilter;
-    label: string;
-    countKey: keyof typeof badgeCounts;
-  }[] = [
-      { value: "", label: "Toutes", countKey: "all" },
-      { value: "completed", label: "Complétées", countKey: "completed" },
-      { value: "draft", label: "Brouillons", countKey: "draft" },
-      { value: "returned", label: "Retournées", countKey: "returned" },
-    ];
+  const activeSection = STATUS_SECTIONS.find((section) => section.value === statusFilter) ?? STATUS_SECTIONS[0];
+  const ActiveSectionIcon = activeSection.icon;
 
   return (
     <div className="h-full flex flex-col gap-6 w-full">
@@ -836,93 +866,183 @@ export function SalesHistoryPage({ hideTitle = false }: { hideTitle?: boolean } 
         </>
       )}
 
-      {/* ── Search & Filters ── */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        {/* Search */}
-        <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-background border border-border w-full sm:w-80 shadow-sm focus-within:border-muted-foreground/50 transition-colors">
-          <Search size={14} className="text-muted-foreground shrink-0" />
-          <input
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setCurrentPage(1); }}
-            placeholder="Rechercher facture, client..."
-            className="flex-1 bg-transparent text-[13px] text-foreground placeholder:text-muted-foreground outline-none"
-          />
-          {search && (
-            <button
-              onClick={() => setSearch("")}
-              className="text-muted-foreground hover:text-foreground"
-            >
-              <X size={12} />
-            </button>
-          )}
-        </div>
+      <div className="flex-1 min-h-0 flex flex-col gap-4 lg:grid lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-4 pb-6">
+        <aside className="shrink-0 lg:min-h-0">
+          <div className="rounded-2xl border border-border bg-card/70 p-3 sm:p-4 backdrop-blur-sm">
+            <div className="mb-4 hidden lg:block">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                Ventes
+              </p>
+              <h2 className="mt-2 text-lg font-semibold text-foreground">
+                Navigation des sections
+              </h2>
+              <p className="mt-1 text-[13px] leading-5 text-muted-foreground">
+                Parcourez l'historique par statut au lieu d'utiliser des pseudo-onglets.
+              </p>
+            </div>
 
-        {/* Status filter pills with counts */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Filter size={14} className="text-muted-foreground mr-1 hidden sm:block" />
-          {statusOptions.map((opt) => {
-            const count = badgeCounts[opt.countKey];
-            return (
-              <button
-                key={opt.value}
-                onClick={() => { setStatusFilter(opt.value); setCurrentPage(1); }}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all shadow-sm ${statusFilter === opt.value
-                  ? "bg-foreground text-background border border-foreground"
-                  : "bg-background text-foreground border border-border hover:bg-muted"
-                  }`}
+            <div className="lg:hidden">
+              <label className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                Section active
+              </label>
+              <select
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value as StatusFilter);
+                  setCurrentPage(1);
+                }}
+                className="h-11 w-full rounded-xl border border-border bg-background px-3 text-[13px] text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
               >
-                <span>{opt.label}</span>
-                <span
-                  className={`text-[11px] tabular-nums font-semibold ${statusFilter === opt.value
-                    ? "text-background/70"
-                    : "text-muted-foreground"
+                {STATUS_SECTIONS.map((section) => (
+                  <option key={section.value} value={section.value}>
+                    {section.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="hidden lg:flex lg:flex-col lg:gap-2">
+              {STATUS_SECTIONS.map((section) => {
+                const Icon = section.icon;
+                const isActive = statusFilter === section.value;
+                const count = badgeCounts[section.countKey];
+                return (
+                  <button
+                    key={section.value}
+                    onClick={() => {
+                      setStatusFilter(section.value);
+                      setCurrentPage(1);
+                    }}
+                    className={`w-full rounded-2xl border px-3 py-3 text-left transition-colors ${
+                      isActive
+                        ? "border-primary/40 bg-primary/8 text-foreground shadow-sm"
+                        : "border-border bg-background/80 text-muted-foreground hover:border-border/80 hover:bg-muted/40 hover:text-foreground"
                     }`}
-                >
-                  {count}
+                  >
+                    <div className="flex items-start gap-3">
+                      <span
+                        className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                          isActive
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-muted text-muted-foreground"
+                        }`}
+                      >
+                        <Icon size={15} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center justify-between gap-2">
+                          <span className={`block text-[13px] font-semibold ${isActive ? "text-foreground" : "text-inherit"}`}>
+                            {section.label}
+                          </span>
+                          <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                            isActive ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"
+                          }`}>
+                            {count}
+                          </span>
+                        </span>
+                        <span className="mt-1 block text-[12px] leading-5 text-muted-foreground">
+                          {section.description}
+                        </span>
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </aside>
+
+        <section className="min-h-0 flex flex-col overflow-hidden rounded-2xl border border-border bg-card/35">
+          <div className="border-b border-border px-4 py-3 sm:px-5">
+            <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
+                  <ActiveSectionIcon size={18} />
                 </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+                <div className="min-w-0">
+                  <h3 className="text-[15px] font-semibold text-foreground">
+                    {activeSection.label}
+                  </h3>
+                  <p className="text-[13px] text-muted-foreground">
+                    {activeSection.description}
+                  </p>
+                </div>
+              </div>
 
-      {/* ── Split View: Day Groups (Master) & Sales (Detail) ── */}
-      <div className="flex-1 overflow-hidden flex flex-col lg:flex-row gap-6 pb-6">
-        {isLoading ? (
-          <div className="flex w-full items-center justify-center">
-            <Loader2 size={24} className="animate-spin text-muted-foreground" />
-          </div>
-        ) : allDayGroups.length === 0 ? (
-          <div className="flex w-full flex-col items-center justify-center h-48 text-center bg-card border border-border rounded-[12px] shadow-sm">
-            <Receipt size={32} className="text-muted-foreground mb-3" />
-            <p className="text-[14px] font-semibold text-foreground">Aucune vente trouvée</p>
-            <p className="text-[13px] text-muted-foreground mt-1">
-              Modifiez vos filtres ou effectuez une vente pour commencer.
-            </p>
-          </div>
-        ) : (
-          <>
-            <MasterDayList
-              dayGroups={pagedDayGroups}
-              selectedDayKey={selectedDayKey}
-              onSelectDay={toggleDay}
-              currentPage={safePage}
-              pageSize={pageSize}
-              totalDays={totalDays}
-              onPageChange={setCurrentPage}
-            />
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-background border border-border min-w-[240px] sm:min-w-[320px] shadow-sm focus-within:border-muted-foreground/50 transition-colors">
+                  <Search size={14} className="text-muted-foreground shrink-0" />
+                  <input
+                    value={search}
+                    onChange={(e) => { setSearch(e.target.value); setCurrentPage(1); }}
+                    placeholder="Rechercher facture, client..."
+                    className="flex-1 bg-transparent text-[13px] text-foreground placeholder:text-muted-foreground outline-none"
+                  />
+                  {search && (
+                    <button
+                      onClick={() => setSearch("")}
+                      className="text-muted-foreground hover:text-foreground"
+                    >
+                      <X size={12} />
+                    </button>
+                  )}
+                </div>
 
-            {/* If a day is selected, render the detail table */}
-            {selectedDayKey && (
-              <DetailSalesTable
-                dateKey={selectedDayKey}
-                sales={allDayGroups.find(([dk]) => dk === selectedDayKey)?.[1] || []}
-                expandedSaleId={expandedSaleId}
-                onExpandSale={setExpandedSaleId}
-              />
-            )}
-          </>
-        )}
+                <div className="flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2 text-[12px] text-muted-foreground">
+                  <span className="font-semibold text-foreground tabular-nums">{totalSales}</span>
+                  <span>ventes</span>
+                </div>
+                <div className="flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2 text-[12px] text-muted-foreground">
+                  <span className="font-semibold text-foreground tabular-nums">{totalRevenue.toFixed(3)}</span>
+                  <span>DT</span>
+                </div>
+                <div className="flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2 text-[12px] text-muted-foreground">
+                  <span className="font-semibold text-foreground tabular-nums">{completedCount}</span>
+                  <span>complétées</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto scrollbar-thin p-4 sm:p-5">
+            <div className="flex-1 overflow-hidden flex flex-col lg:flex-row gap-6">
+              {isLoading ? (
+                <div className="flex w-full items-center justify-center">
+                  <Loader2 size={24} className="animate-spin text-muted-foreground" />
+                </div>
+              ) : allDayGroups.length === 0 ? (
+                <div className="flex w-full flex-col items-center justify-center h-48 text-center bg-card border border-border rounded-[12px] shadow-sm">
+                  <Receipt size={32} className="text-muted-foreground mb-3" />
+                  <p className="text-[14px] font-semibold text-foreground">Aucune vente trouvée</p>
+                  <p className="text-[13px] text-muted-foreground mt-1">
+                    Modifiez vos filtres ou effectuez une vente pour commencer.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <MasterDayList
+                    dayGroups={pagedDayGroups}
+                    selectedDayKey={selectedDayKey}
+                    onSelectDay={toggleDay}
+                    currentPage={safePage}
+                    pageSize={pageSize}
+                    totalDays={totalDays}
+                    onPageChange={setCurrentPage}
+                  />
+
+                  {selectedDayKey && (
+                    <DetailSalesTable
+                      dateKey={selectedDayKey}
+                      sales={allDayGroups.find(([dk]) => dk === selectedDayKey)?.[1] || []}
+                      expandedSaleId={expandedSaleId}
+                      onExpandSale={setExpandedSaleId}
+                    />
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        </section>
       </div>
     </div>
   );

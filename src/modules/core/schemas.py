@@ -108,6 +108,7 @@ class ShopSettingsOut(Schema):
     rs_enabled: bool
     rs_default_rate: Decimal
     comptabilite_enabled: bool
+    sav_enabled: bool
     tva_enabled: bool
     tva_rates: list[float]
     tva_default_rate: Decimal
@@ -141,6 +142,7 @@ class ShopSettingsIn(Schema):
     rs_enabled: Optional[bool] = None
     rs_default_rate: Optional[Decimal] = None
     comptabilite_enabled: Optional[bool] = None
+    sav_enabled: Optional[bool] = None
     tva_enabled: Optional[bool] = None
     tva_rates: Optional[list[float]] = None
     tva_default_rate: Optional[Decimal] = None

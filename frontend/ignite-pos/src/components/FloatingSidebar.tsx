@@ -5,7 +5,7 @@ import {
   MapPin, LayoutGrid, ArrowRightLeft, Repeat,
   ClipboardList, PackageCheck, FileText, Trash2,
   Wallet, Banknote, Receipt, Landmark,
-  BookOpen, FileStack, FilePen, BookOpenCheck, Scale, Link as LinkIcon,
+  BookOpen, FileStack, FilePen, BookOpenCheck, Scale, Link as LinkIcon, Percent,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/use-auth";
@@ -65,7 +65,7 @@ const classicAchatChildren: SubItem[] = [
   { id: "achats:suppliers", label: "Fournisseurs", icon: <Truck size={14} /> },
 ];
 
-function buildNavItems(workflow: PurchaseWorkflow, trashEnabled: boolean, comptabiliteEnabled: boolean): NavItem[] {
+function buildNavItems(workflow: PurchaseWorkflow, trashEnabled: boolean, comptabiliteEnabled: boolean, savEnabled: boolean): NavItem[] {
   return [
     { id: "dashboard", icon: <BarChart3 size={18} />, label: "Dashboard" },
     { id: "pos", icon: <ShoppingCart size={18} />, label: "Point de vente", shortcut: "F1" },
@@ -122,6 +122,7 @@ function buildNavItems(workflow: PurchaseWorkflow, trashEnabled: boolean, compta
       children: [
         { id: "compta:plan", label: "Plan Comptable", icon: <BookOpen size={14} /> },
         { id: "compta:journaux", label: "Journaux", icon: <FileStack size={14} /> },
+        { id: "compta:taxes", label: "Taxes (TVA)", icon: <Percent size={14} /> },
         { id: "compta:ecritures", label: "Écritures", icon: <FilePen size={14} /> },
         { id: "compta:grandlivre", label: "Grand Livre", icon: <BookOpenCheck size={14} /> },
         { id: "compta:balance", label: "Balance", icon: <Scale size={14} /> },
@@ -129,7 +130,7 @@ function buildNavItems(workflow: PurchaseWorkflow, trashEnabled: boolean, compta
         { id: "compta:rapprochement", label: "Rapprochement", icon: <Landmark size={14} /> },
       ],
     }] : []),
-    { id: "sav", icon: <Wrench size={18} />, label: "SAV / Réparations", badge: 3 },
+    ...(savEnabled ? [{ id: "sav", icon: <Wrench size={18} />, label: "SAV / Réparations" }] : []),
     { id: "clients", icon: <Users size={18} />, label: "Clients" },
     { id: "settings", icon: <Settings size={18} />, label: "Paramètres" },
   ];
@@ -147,7 +148,8 @@ export function FloatingSidebar({ active, onNavigate, purchaseWorkflow = "simpli
   const { data: settings } = useSettings();
   const trashEnabled = settings?.trash_enabled ?? true;
   const comptabiliteEnabled = settings?.comptabilite_enabled ?? false;
-  const navItems = useMemo(() => buildNavItems(purchaseWorkflow, trashEnabled, comptabiliteEnabled), [purchaseWorkflow, trashEnabled, comptabiliteEnabled]);
+  const savEnabled = settings?.sav_enabled ?? false;
+  const navItems = useMemo(() => buildNavItems(purchaseWorkflow, trashEnabled, comptabiliteEnabled, savEnabled), [purchaseWorkflow, trashEnabled, comptabiliteEnabled, savEnabled]);
 
   const { state } = useSidebar();
   const collapsed = state === "collapsed";

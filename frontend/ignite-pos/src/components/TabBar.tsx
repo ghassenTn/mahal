@@ -53,6 +53,7 @@ import {
   BookOpenCheck,
   Scale,
   Link as LinkIcon,
+  Percent,
 } from "lucide-react";
 
 /* ── Tab type ─────────────────────────────────────────────── */
@@ -85,6 +86,7 @@ const PAGE_META: Record<string, { icon: ReactNode; label: string }> = {
   "treasury:comptes": { icon: <Landmark size={13} />, label: "Comptes" },
   "compta:plan": { icon: <BookOpen size={13} />, label: "Plan comptable" },
   "compta:journaux": { icon: <FileStack size={13} />, label: "Journaux" },
+  "compta:taxes": { icon: <Percent size={13} />, label: "Taxes (TVA)" },
   "compta:ecritures": { icon: <FilePen size={13} />, label: "Écritures" },
   "compta:grandlivre": { icon: <BookOpenCheck size={13} />, label: "Grand livre" },
   "compta:balance": { icon: <Scale size={13} />, label: "Balance" },
@@ -103,8 +105,9 @@ export function getPageMeta(pageId: string): { icon: ReactNode; label: string } 
 type TabItem = string | { label: string; icon?: ReactNode; items: string[] };
 
 import type { PurchaseWorkflow } from "@/hooks/use-settings";
+import { useSettings } from "@/hooks/use-settings";
 
-const buildMainMenus = (workflow: PurchaseWorkflow = "simplified") => [
+const buildMainMenus = (workflow: PurchaseWorkflow = "simplified", comptabiliteEnabled = false, savEnabled = false) => [
   {
     label: "Caisse",
     icon: <ShoppingCart size={14} />,
@@ -140,15 +143,15 @@ const buildMainMenus = (workflow: PurchaseWorkflow = "simplified") => [
     icon: <Wallet size={14} />,
     items: ["treasury:overview", "treasury:caisse", "treasury:depenses", "treasury:comptes"],
   },
-  {
+  ...(comptabiliteEnabled ? [{
     label: "Comptabilité",
     icon: <BookOpen size={14} />,
-    items: ["compta:plan", "compta:journaux", "compta:ecritures", "compta:grandlivre", "compta:balance", "compta:lettrage", "compta:rapprochement"],
-  },
+    items: ["compta:plan", "compta:journaux", "compta:taxes", "compta:ecritures", "compta:grandlivre", "compta:balance", "compta:lettrage", "compta:rapprochement"],
+  }] : []),
   {
     label: "Général",
     icon: <Settings size={14} />,
-    items: ["dashboard", "clients", "sav", "settings"],
+    items: ["dashboard", "clients", ...(savEnabled ? ["sav"] : []), "settings"],
   },
 ];
 
@@ -178,8 +181,11 @@ const tabVariants = {
 export function TabBar({ tabs, activeTab, onSelect, onTabNew, onClose, purchaseWorkflow = "simplified" }: TabBarProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef<HTMLButtonElement>(null);
+  const { data: settings } = useSettings();
+  const comptabiliteEnabled = settings?.comptabilite_enabled ?? false;
+  const savEnabled = settings?.sav_enabled ?? false;
 
-  const menus = useMemo(() => buildMainMenus(purchaseWorkflow), [purchaseWorkflow]);
+  const menus = useMemo(() => buildMainMenus(purchaseWorkflow, comptabiliteEnabled, savEnabled), [purchaseWorkflow, comptabiliteEnabled, savEnabled]);
 
   /* Scroll active tab into view when it changes */
   useEffect(() => {

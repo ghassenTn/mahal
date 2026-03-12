@@ -5,7 +5,7 @@ import {
   ChevronRight, Filter, X, Barcode, Tag, Layers,
   Palette, HardDrive, MemoryStick, Cpu, CircleDollarSign,
   Info, Sparkles, Maximize2, Minimize2,
-  ImagePlus, Trash, Upload, Eye,
+  ImagePlus, Trash, Upload, Eye, Percent,
 } from "lucide-react";
 import {
   useProducts,
@@ -17,6 +17,7 @@ import {
   useDeleteProduct,
   useUploadProductImage,
   useDeleteProductImage,
+  useCatalogTaxes,
   type Product,
   type ProductIn,
   type ProductFilters,
@@ -41,6 +42,8 @@ const defaultForm: ProductIn = {
   color: "",
   ram: "",
   storage: "",
+  sale_tax_id: null,
+  purchase_tax_id: null,
 };
 
 function formatPrice(v: string | number) {
@@ -66,6 +69,8 @@ export function ProductsTab({ onSelectProduct }: ProductsTabProps) {
   const deleteMut = useDeleteProduct();
   const uploadImageMut = useUploadProductImage();
   const deleteImageMut = useDeleteProductImage();
+  const { data: saleTaxes = [] } = useCatalogTaxes("collectee");
+  const { data: purchaseTaxes = [] } = useCatalogTaxes("deductible");
 
   const trashEnabled = settings?.trash_enabled ?? true;
 
@@ -118,6 +123,8 @@ export function ProductsTab({ onSelectProduct }: ProductsTabProps) {
       color: p.color,
       ram: p.ram,
       storage: p.storage,
+      sale_tax_id: p.sale_tax?.id ?? null,
+      purchase_tax_id: p.purchase_tax?.id ?? null,
     });
     setFormBrandId(p.product_model?.brand?.id);
     setError("");
@@ -807,6 +814,56 @@ export function ProductsTab({ onSelectProduct }: ProductsTabProps) {
                           </div>
                         </div>
                       )}
+                    </div>
+                  </div>
+                </section>
+
+                <div className="border-t border-border" />
+
+                {/* ─── Section 6: TVA ───────────────────────── */}
+                <section className="space-y-4">
+                  <div className="flex items-center gap-2">
+                    <Percent size={14} className="text-primary" />
+                    <h3 className="text-xs font-semibold text-foreground uppercase tracking-wider">TVA</h3>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                        <Percent size={12} />
+                        TVA à la vente (Collectée)
+                      </label>
+                      <select
+                        value={form.sale_tax_id ?? ""}
+                        onChange={(e) => setForm({ ...form, sale_tax_id: e.target.value ? Number(e.target.value) : null })}
+                        className="w-full px-4 py-3 rounded-md bg-muted/50 border border-border text-foreground text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary/50 transition-all"
+                      >
+                        <option value="">— Aucune —</option>
+                        {saleTaxes.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.name} ({Number(t.rate)}%)
+                          </option>
+                        ))}
+                      </select>
+                      <p className="text-[11px] text-muted-foreground/70">TVA appliquée lors de la vente</p>
+                    </div>
+                    <div className="space-y-2">
+                      <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                        <Percent size={12} />
+                        TVA à l'achat (Déductible)
+                      </label>
+                      <select
+                        value={form.purchase_tax_id ?? ""}
+                        onChange={(e) => setForm({ ...form, purchase_tax_id: e.target.value ? Number(e.target.value) : null })}
+                        className="w-full px-4 py-3 rounded-md bg-muted/50 border border-border text-foreground text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary/50 transition-all"
+                      >
+                        <option value="">— Aucune —</option>
+                        {purchaseTaxes.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.name} ({Number(t.rate)}%)
+                          </option>
+                        ))}
+                      </select>
+                      <p className="text-[11px] text-muted-foreground/70">TVA appliquée lors de l'achat</p>
                     </div>
                   </div>
                 </section>

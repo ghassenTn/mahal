@@ -402,13 +402,9 @@ class PurchaseInvoice(TenantAwareModel):
         max_digits=12, decimal_places=3, default=0,
         help_text="Total Hors Taxe.",
     )
-    tva_rate = models.DecimalField(
-        max_digits=5, decimal_places=2, default=19,
-        help_text="Taux TVA en pourcentage (ex: 19, 13, 7, 0).",
-    )
     tva_amount = models.DecimalField(
         max_digits=12, decimal_places=3, default=0,
-        help_text="Montant TVA calculé.",
+        help_text="Somme TVA de toutes les lignes.",
     )
     timbre_fiscal = models.DecimalField(
         max_digits=6, decimal_places=3, default=1,
@@ -492,6 +488,14 @@ class PurchaseInvoiceItem(TenantAwareModel):
     quantity = models.PositiveIntegerField(default=1)
     unit_cost = models.DecimalField(max_digits=10, decimal_places=2)
     total_cost = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    tva_rate = models.DecimalField(
+        max_digits=5, decimal_places=2, default=0,
+        help_text="Taux TVA de cette ligne (ex: 19, 7, 0).",
+    )
+    tva_amount = models.DecimalField(
+        max_digits=12, decimal_places=3, default=0,
+        help_text="Montant TVA de cette ligne (total_cost * tva_rate / 100).",
+    )
 
     class Meta:
         ordering = ["id"]

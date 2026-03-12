@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     'src.modules.dashboard',
     'src.modules.treasury',
     'src.modules.comptabilite',
+    'src.modules.sav',
 ]
 
 MIDDLEWARE = [

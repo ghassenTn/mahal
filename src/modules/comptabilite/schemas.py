@@ -10,6 +10,48 @@ from ninja import Schema
 
 
 # ===========================================================================
+# Tax (Codes Taxes)
+# ===========================================================================
+class TaxIn(Schema):
+    name: str
+    rate: Decimal
+    tax_type: str             # deductible | collectee
+    compte_id: int
+    is_default: bool = False
+
+
+class TaxUpdateIn(Schema):
+    name: Optional[str] = None
+    rate: Optional[Decimal] = None
+    tax_type: Optional[str] = None
+    compte_id: Optional[int] = None
+    is_active: Optional[bool] = None
+    is_default: Optional[bool] = None
+
+
+class TaxOut(Schema):
+    id: int
+    name: str
+    rate: Decimal
+    tax_type: str
+    compte_id: int
+    compte_numero: str
+    compte_intitule: str
+    is_active: bool
+    is_default: bool
+    created_at: datetime
+    updated_at: datetime
+
+    @staticmethod
+    def resolve_compte_numero(obj) -> str:
+        return obj.compte.numero
+
+    @staticmethod
+    def resolve_compte_intitule(obj) -> str:
+        return obj.compte.intitule
+
+
+# ===========================================================================
 # CompteGeneral (Chart of Accounts)
 # ===========================================================================
 class CompteGeneralIn(Schema):
@@ -127,6 +169,12 @@ class LigneEcritureOut(Schema):
     lettre: str
     is_lettre: bool
     date_echeance: Optional[date] = None
+    # --- New fields for Grand Livre drill-down ---
+    ecriture_id: int = 0
+    numero_piece: str = ""
+    source_type: str = ""
+    source_id: Optional[int] = None
+    tiers_supplier_id: Optional[int] = None
 
     @staticmethod
     def resolve_compte_numero(obj) -> str:
@@ -146,6 +194,28 @@ class LigneEcritureOut(Schema):
     def resolve_compte_tiers_intitule(obj) -> Optional[str]:
         if obj.compte_tiers:
             return obj.compte_tiers.intitule
+        return None
+
+    @staticmethod
+    def resolve_ecriture_id(obj) -> int:
+        return obj.ecriture_id
+
+    @staticmethod
+    def resolve_numero_piece(obj) -> str:
+        return obj.ecriture.numero_piece if obj.ecriture else ""
+
+    @staticmethod
+    def resolve_source_type(obj) -> str:
+        return obj.ecriture.source_type if obj.ecriture else ""
+
+    @staticmethod
+    def resolve_source_id(obj) -> Optional[int]:
+        return obj.ecriture.source_id if obj.ecriture else None
+
+    @staticmethod
+    def resolve_tiers_supplier_id(obj) -> Optional[int]:
+        if obj.compte_tiers and hasattr(obj.compte_tiers, 'supplier_id'):
+            return obj.compte_tiers.supplier_id
         return None
 
 
@@ -244,10 +314,12 @@ class RapprochementBancaireOut(Schema):
     id: int
     compte_banque_id: int
     compte_banque_numero: str
+    compte_banque_intitule: str
     date_debut: date
     date_fin: date
     solde_releve: Decimal
     solde_comptable: Decimal
+    solde_pointe: Decimal
     ecart: Decimal
     status: str
     notes: str
@@ -258,11 +330,20 @@ class RapprochementBancaireOut(Schema):
     def resolve_compte_banque_numero(obj) -> str:
         return obj.compte_banque.numero
 
+    @staticmethod
+    def resolve_compte_banque_intitule(obj) -> str:
+        return obj.compte_banque.intitule
+
+    @staticmethod
+    def resolve_solde_pointe(obj) -> Decimal:
+        return obj.solde_releve - obj.ecart
+
 
 class LigneRapprochementOut(Schema):
     id: int
     ligne_ecriture_id: int
     date_ecriture: date
+    numero_piece: str
     libelle: str
     debit: Decimal
     credit: Decimal
@@ -272,6 +353,10 @@ class LigneRapprochementOut(Schema):
     @staticmethod
     def resolve_date_ecriture(obj) -> date:
         return obj.ligne_ecriture.ecriture.date_ecriture
+
+    @staticmethod
+    def resolve_numero_piece(obj) -> str:
+        return obj.ligne_ecriture.ecriture.numero_piece
 
     @staticmethod
     def resolve_libelle(obj) -> str:

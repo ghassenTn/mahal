@@ -239,6 +239,16 @@ def create_product(*, shop: Shop, data: ProductIn) -> Product:
     # Derive product_type from category (default to standard if no category)
     product_type = category.product_type if category else Product.ProductType.STANDARD
 
+    # Resolve tax codes
+    sale_tax = None
+    purchase_tax = None
+    if data.sale_tax_id:
+        from src.modules.comptabilite.selectors import get_tax_by_id
+        sale_tax = get_tax_by_id(shop=shop, tax_id=data.sale_tax_id)
+    if data.purchase_tax_id:
+        from src.modules.comptabilite.selectors import get_tax_by_id
+        purchase_tax = get_tax_by_id(shop=shop, tax_id=data.purchase_tax_id)
+
     product = Product.objects.create(
         shop=shop,
         barcode=barcode,
@@ -248,6 +258,8 @@ def create_product(*, shop: Shop, data: ProductIn) -> Product:
         category=category,
         price=data.price,
         cost_price=data.cost_price,
+        sale_tax=sale_tax,
+        purchase_tax=purchase_tax,
         color=data.color,
         ram=data.ram,
         storage=data.storage,
@@ -297,6 +309,16 @@ def update_product(*, shop: Shop, product_id: int, data: ProductIn) -> Product:
     # Derive product_type from category (default to standard if no category)
     product_type = category.product_type if category else Product.ProductType.STANDARD
 
+    # Resolve tax codes
+    sale_tax = None
+    if data.sale_tax_id:
+        from src.modules.comptabilite.selectors import get_tax_by_id
+        sale_tax = get_tax_by_id(shop=shop, tax_id=data.sale_tax_id)
+    purchase_tax = None
+    if data.purchase_tax_id:
+        from src.modules.comptabilite.selectors import get_tax_by_id
+        purchase_tax = get_tax_by_id(shop=shop, tax_id=data.purchase_tax_id)
+
     product.barcode = barcode
     product.name = name
     product.product_type = product_type
@@ -304,6 +326,8 @@ def update_product(*, shop: Shop, product_id: int, data: ProductIn) -> Product:
     product.category = category
     product.price = data.price
     product.cost_price = data.cost_price
+    product.sale_tax = sale_tax
+    product.purchase_tax = purchase_tax
     product.color = data.color
     product.ram = data.ram
     product.storage = data.storage

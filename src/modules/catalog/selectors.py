@@ -93,7 +93,7 @@ def get_products(
     """
     qs = (
         Product.objects.filter(shop=shop)
-        .select_related("product_model__brand", "category")
+        .select_related("product_model__brand", "category", "sale_tax", "purchase_tax")
         .prefetch_related("product_model__brand__categories")
         .annotate(
             stock_qty=Coalesce(Sum("stock_entries__quantity"), Value(0))
@@ -134,7 +134,7 @@ def get_products(
 def get_product_by_id(*, shop: Shop, product_id: int) -> Product:
     """Return a single product or 404."""
     return get_object_or_404(
-        Product.objects.select_related("product_model__brand", "category")
+        Product.objects.select_related("product_model__brand", "category", "sale_tax", "purchase_tax")
         .prefetch_related("product_model__brand__categories"),
         shop=shop,
         id=product_id,
@@ -144,7 +144,7 @@ def get_product_by_id(*, shop: Shop, product_id: int) -> Product:
 def get_product_by_barcode(*, shop: Shop, barcode: str) -> Product:
     """Return a product by barcode or 404."""
     return get_object_or_404(
-        Product.objects.select_related("product_model__brand", "category")
+        Product.objects.select_related("product_model__brand", "category", "sale_tax", "purchase_tax")
         .prefetch_related("product_model__brand__categories"),
         shop=shop,
         barcode=barcode,

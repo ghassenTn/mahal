@@ -206,6 +206,10 @@ def update_settings(request, payload: ShopSettingsIn):
         shop.comptabilite_enabled = payload.comptabilite_enabled
         update_fields.append("comptabilite_enabled")
 
+    if payload.sav_enabled is not None:
+        shop.sav_enabled = payload.sav_enabled
+        update_fields.append("sav_enabled")
+
     if payload.tva_enabled is not None:
         shop.tva_enabled = payload.tva_enabled
         update_fields.append("tva_enabled")

@@ -457,7 +457,6 @@ class TestCreatePurchaseInvoice:
                 ),
             ],
             notes="Invoice for receipt",
-                    tva_rate=Decimal("0"),
                     timbre_fiscal=Decimal("0"),
                     supplier_invoice_number="FA-FOURN-001",
         )
@@ -483,7 +482,6 @@ class TestCreatePurchaseInvoice:
                     unit_cost=Decimal("5.00"),
                 ),
             ],
-                    tva_rate=Decimal("0"),
                     timbre_fiscal=Decimal("0"),
                     supplier_invoice_number="FA-FOURN-001",
         )
@@ -501,7 +499,6 @@ class TestCreatePurchaseInvoice:
         data = PurchaseInvoiceIn(
             goods_receipt_ids=[receipt.id],
             items=[],
-                    tva_rate=Decimal("0"),
                     timbre_fiscal=Decimal("0"),
                     supplier_invoice_number="FA-FOURN-001",
         )
@@ -542,7 +539,6 @@ class TestCreatePurchaseInvoice:
                     unit_cost=Decimal("7.00"),
                 ),
             ],
-                    tva_rate=Decimal("0"),
                     timbre_fiscal=Decimal("0"),
                     supplier_invoice_number="FA-FOURN-001",
         )
@@ -571,7 +567,6 @@ class TestCreatePurchaseInvoice:
                     unit_cost=Decimal("7.00"),
                 ),
             ],
-                    tva_rate=Decimal("0"),
                     timbre_fiscal=Decimal("0"),
                     supplier_invoice_number="FA-FOURN-001",
         )
@@ -601,7 +596,6 @@ class TestConfirmPurchaseInvoice:
                     unit_cost=Decimal("7.00"),
                 ),
             ],
-                    tva_rate=Decimal("0"),
                     timbre_fiscal=Decimal("0"),
                     supplier_invoice_number="FA-FOURN-001",
         )
@@ -638,7 +632,6 @@ class TestConfirmPurchaseInvoice:
                     unit_cost=Decimal("7.00"),
                 ),
             ],
-                    tva_rate=Decimal("0"),
                     timbre_fiscal=Decimal("0"),
                     supplier_invoice_number="FA-FOURN-001",
         )
@@ -666,7 +659,6 @@ class TestPayPurchaseInvoice:
                     unit_cost=Decimal("7.00"),
                 ),
             ],
-                    tva_rate=Decimal("0"),
                     timbre_fiscal=Decimal("0"),
                     supplier_invoice_number="FA-FOURN-001",
         )
@@ -707,7 +699,6 @@ class TestPayPurchaseInvoice:
                     unit_cost=Decimal("7.00"),
                 ),
             ],
-                    tva_rate=Decimal("0"),
                     timbre_fiscal=Decimal("0"),
                     supplier_invoice_number="FA-FOURN-001",
         )
@@ -737,7 +728,6 @@ class TestPayPurchaseInvoice:
                     unit_cost=Decimal("7.00"),
                 ),
             ],
-                    tva_rate=Decimal("0"),
                     timbre_fiscal=Decimal("0"),
                     supplier_invoice_number="FA-FOURN-001",
         )
@@ -767,7 +757,6 @@ class TestDeletePurchaseInvoice:
                     unit_cost=Decimal("7.00"),
                 ),
             ],
-                    tva_rate=Decimal("0"),
                     timbre_fiscal=Decimal("0"),
                     supplier_invoice_number="FA-FOURN-001",
         )
@@ -792,7 +781,6 @@ class TestDeletePurchaseInvoice:
                     unit_cost=Decimal("7.00"),
                 ),
             ],
-                    tva_rate=Decimal("0"),
                     timbre_fiscal=Decimal("0"),
                     supplier_invoice_number="FA-FOURN-001",
         )
@@ -831,7 +819,6 @@ class TestSupplierLedger:
                     unit_cost=Decimal("7.00"),
                 ),
             ],
-                    tva_rate=Decimal("0"),
                     timbre_fiscal=Decimal("0"),
                     supplier_invoice_number="FA-FOURN-001",
         )
@@ -872,7 +859,6 @@ class TestSupplierLedger:
                     unit_cost=Decimal("7.00"),
                 ),
             ],
-                    tva_rate=Decimal("0"),
                     timbre_fiscal=Decimal("0"),
                     supplier_invoice_number="FA-FOURN-001",
         )

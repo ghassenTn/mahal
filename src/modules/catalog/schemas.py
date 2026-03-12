@@ -6,6 +6,36 @@ from ninja import FilterSchema, Schema
 
 
 # ===========================================================================
+# Tax Compact Schema (for product form dropdowns)
+# ===========================================================================
+class TaxOutCompact(Schema):
+    id: int
+    name: str
+    rate: Decimal
+    tax_type: str          # deductible | collectee
+    compte_id: int
+    compte_numero: str
+    compte_intitule: str
+    is_default: bool
+
+    @staticmethod
+    def resolve_compte_numero(obj) -> str:
+        return obj.compte.numero
+
+    @staticmethod
+    def resolve_compte_intitule(obj) -> str:
+        return obj.compte.intitule
+
+
+class TaxRefOut(Schema):
+    """Minimal tax reference embedded in ProductOut."""
+    id: int
+    name: str
+    rate: Decimal
+    tax_type: str
+
+
+# ===========================================================================
 # Category Schemas
 # ===========================================================================
 class CategoryIn(Schema):
@@ -70,6 +100,8 @@ class ProductIn(Schema):
     category_id: Optional[int] = None
     price: Decimal
     cost_price: Decimal = Decimal("0")
+    sale_tax_id: Optional[int] = None
+    purchase_tax_id: Optional[int] = None
     color: str = ""
     ram: str = ""
     storage: str = ""
@@ -84,6 +116,8 @@ class ProductOut(Schema):
     category: Optional[CategoryOut] = None
     price: Decimal
     cost_price: Decimal
+    sale_tax: Optional[TaxRefOut] = None
+    purchase_tax: Optional[TaxRefOut] = None
     color: str
     ram: str
     storage: str

@@ -52,6 +52,7 @@ export interface ShopSettings {
   currency: string;
   // Modules
   comptabilite_enabled: boolean;
+  sav_enabled: boolean;
   // Company identity (for invoices / PDF)
   shop_name: string;
   company_address: string;
@@ -75,6 +76,7 @@ export interface ShopSettingsUpdate {
   timbre_fiscal_amount?: number;
   currency?: string;
   comptabilite_enabled?: boolean;
+  sav_enabled?: boolean;
   // Company identity
   company_address?: string;
   company_phone?: string;

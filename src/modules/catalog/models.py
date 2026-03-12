@@ -148,6 +148,24 @@ class Product(TenantAwareModel):
         help_text="Purchase / cost price (used to calculate margin).",
     )
 
+    # --- tax codes ---
+    sale_tax = models.ForeignKey(
+        "comptabilite.Tax",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="products_sale",
+        help_text="TVA à la vente (Collectée). Utilisée pour les factures de vente / POS.",
+    )
+    purchase_tax = models.ForeignKey(
+        "comptabilite.Tax",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="products_purchase",
+        help_text="TVA à l'achat (Déductible). Utilisée pour les factures fournisseur.",
+    )
+
     # --- attributes ---
     color = models.CharField(max_length=50, blank=True, default="")
     ram = models.CharField(max_length=20, blank=True, default="")

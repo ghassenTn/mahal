@@ -3,7 +3,7 @@ import {
   ArrowLeft, Package, Loader2,
   Pencil, ChevronRight, Barcode, Tag,
   Palette, HardDrive, MemoryStick, Cpu, CircleDollarSign,
-  ImagePlus, Trash, Upload, Layers, TrendingUp, ShoppingCart,
+  ImagePlus, Trash, Upload, Layers, TrendingUp, ShoppingCart, Percent,
 } from "lucide-react";
 import {
   useCategories,
@@ -12,6 +12,7 @@ import {
   useUpdateProduct,
   useUploadProductImage,
   useDeleteProductImage,
+  useCatalogTaxes,
   type Product,
   type ProductIn,
 } from "@/hooks/use-catalog";
@@ -41,6 +42,8 @@ export function ProductDetailView({ product, onBack, onProductUpdated }: Product
   const updateMut = useUpdateProduct();
   const uploadImageMut = useUploadProductImage();
   const deleteImageMut = useDeleteProductImage();
+  const { data: saleTaxes = [] } = useCatalogTaxes("collectee");
+  const { data: purchaseTaxes = [] } = useCatalogTaxes("deductible");
 
   // ── Edit state ─────────────────────────────────────
   const [editOpen, setEditOpen] = useState(false);
@@ -54,6 +57,8 @@ export function ProductDetailView({ product, onBack, onProductUpdated }: Product
     color: product.color,
     ram: product.ram,
     storage: product.storage,
+    sale_tax_id: product.sale_tax?.id ?? null,
+    purchase_tax_id: product.purchase_tax?.id ?? null,
   });
   const [formBrandId, setFormBrandId] = useState<number | undefined>(product.product_model?.brand?.id);
   const [error, setError] = useState("");
@@ -83,6 +88,8 @@ export function ProductDetailView({ product, onBack, onProductUpdated }: Product
       color: product.color,
       ram: product.ram,
       storage: product.storage,
+      sale_tax_id: product.sale_tax?.id ?? null,
+      purchase_tax_id: product.purchase_tax?.id ?? null,
     });
     setFormBrandId(product.product_model?.brand?.id);
     setError("");
@@ -358,6 +365,40 @@ export function ProductDetailView({ product, onBack, onProductUpdated }: Product
         </div>
       </div>
 
+      {/* ── TVA info ────────────────────────────────── */}
+      {(product.sale_tax || product.purchase_tax) && (
+        <div className="bg-card border border-border rounded-lg p-6">
+          <div className="flex items-center gap-2 mb-5">
+            <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
+              <Percent size={15} className="text-primary" />
+            </div>
+            <h3 className="text-base font-bold text-foreground">TVA</h3>
+          </div>
+          <div className="grid grid-cols-2 gap-6">
+            <div className="flex items-center justify-between py-2.5 border-b border-border/50">
+              <span className="text-xs text-muted-foreground uppercase tracking-wider">TVA Vente</span>
+              {product.sale_tax ? (
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-600">
+                  {product.sale_tax.name} ({Number(product.sale_tax.rate)}%)
+                </span>
+              ) : (
+                <span className="text-xs text-muted-foreground/50">—</span>
+              )}
+            </div>
+            <div className="flex items-center justify-between py-2.5 border-b border-border/50">
+              <span className="text-xs text-muted-foreground uppercase tracking-wider">TVA Achat</span>
+              {product.purchase_tax ? (
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-orange-500/10 text-orange-600">
+                  {product.purchase_tax.name} ({Number(product.purchase_tax.rate)}%)
+                </span>
+              ) : (
+                <span className="text-xs text-muted-foreground/50">—</span>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ── Product edit modal ──────────────────────── */}
       <Modal
         open={editOpen}
@@ -543,6 +584,36 @@ export function ProductDetailView({ product, onBack, onProductUpdated }: Product
               </div>
             </div>
           )}
+
+          {/* TVA */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">TVA Vente</label>
+              <select
+                value={form.sale_tax_id ?? ""}
+                onChange={(e) => setForm({ ...form, sale_tax_id: e.target.value ? Number(e.target.value) : null })}
+                className="w-full px-4 py-3 rounded-md bg-muted/50 border border-border text-foreground text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary/50 transition-all"
+              >
+                <option value="">— Aucune —</option>
+                {saleTaxes.map((t) => (
+                  <option key={t.id} value={t.id}>{t.name} ({Number(t.rate)}%)</option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">TVA Achat</label>
+              <select
+                value={form.purchase_tax_id ?? ""}
+                onChange={(e) => setForm({ ...form, purchase_tax_id: e.target.value ? Number(e.target.value) : null })}
+                className="w-full px-4 py-3 rounded-md bg-muted/50 border border-border text-foreground text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary/50 transition-all"
+              >
+                <option value="">— Aucune —</option>
+                {purchaseTaxes.map((t) => (
+                  <option key={t.id} value={t.id}>{t.name} ({Number(t.rate)}%)</option>
+                ))}
+              </select>
+            </div>
+          </div>
 
           <button
             type="submit"

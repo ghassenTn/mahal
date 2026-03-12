@@ -12,6 +12,7 @@ import {
 import { EmptyState } from "@/components/catalog/CategoriesTab";
 import { apiFetch, type ApiError } from "@/lib/api";
 import { useSettings } from "@/hooks/use-settings";
+import type { Product } from "@/hooks/use-catalog";
 
 interface DraftInvoiceItem {
   gr_item_id: number | null;
@@ -19,6 +20,7 @@ interface DraftInvoiceItem {
   product_name: string;
   quantity: number;
   unit_cost: number;
+  tva_rate: number;
 }
 
 export function NewInvoiceView({
@@ -36,7 +38,6 @@ export function NewInvoiceView({
 
   const [selectedReceiptIds, setSelectedReceiptIds] = useState<number[]>([]);
   const [supplierInvoiceNumber, setSupplierInvoiceNumber] = useState("");
-  const [tvaRate, setTvaRate] = useState(19);
   const [timbreFiscal, setTimbreFiscal] = useState(1);
   const [rsRate, setRsRate] = useState(0);
   const [notes, setNotes] = useState("");
@@ -47,11 +48,6 @@ export function NewInvoiceView({
   // Apply defaults from settings once loaded
   useEffect(() => {
     if (settings && !settingsApplied) {
-      if (settings.tva_enabled) {
-        setTvaRate(Number(settings.tva_default_rate));
-      } else {
-        setTvaRate(0);
-      }
       setTimbreFiscal(settings.timbre_fiscal_enabled ? Number(settings.timbre_fiscal_amount) : 0);
       if (settings.rs_enabled && settings.rs_default_rate) {
         setRsRate(Number(settings.rs_default_rate));
@@ -83,6 +79,30 @@ export function NewInvoiceView({
           selectedReceiptIds.map((id) => apiFetch<GoodsReceiptOut>(`/achat/receipts/${id}`)),
         );
 
+        // Collect unique product IDs and fetch their tax info
+        const productIds = new Set<number>();
+        for (const receipt of receipts) {
+          for (const grItem of receipt.items) {
+            productIds.add(grItem.product_id);
+          }
+        }
+        const productTaxMap = new Map<number, number>();
+        const defaultRate = Number(settings?.tva_default_rate ?? 19);
+        const tvaActive = settings?.tva_enabled ?? true;
+
+        if (tvaActive && productIds.size > 0) {
+          const products = await Promise.all(
+            [...productIds].map((id) =>
+              apiFetch<Product>(`/catalog/products/${id}`).catch(() => null)
+            ),
+          );
+          for (const p of products) {
+            if (p) {
+              productTaxMap.set(p.id, p.purchase_tax ? Number(p.purchase_tax.rate) : defaultRate);
+            }
+          }
+        }
+
         const newItems: DraftInvoiceItem[] = [];
         for (const receipt of receipts) {
           for (const grItem of receipt.items) {
@@ -92,6 +112,7 @@ export function NewInvoiceView({
               product_name: grItem.product_name,
               quantity: grItem.quantity,
               unit_cost: Number(grItem.unit_cost) || 0,
+              tva_rate: tvaActive ? (productTaxMap.get(grItem.product_id) ?? defaultRate) : 0,
             });
           }
         }
@@ -102,14 +123,15 @@ export function NewInvoiceView({
     };
 
     buildItems();
-  }, [selectedReceiptIds]);
+  }, [selectedReceiptIds, settings]);
 
   const totalAmount = items.reduce((s, it) => s + it.unit_cost * it.quantity, 0);
   const tvaEnabled = settings?.tva_enabled ?? true;
   const timbreEnabled = settings?.timbre_fiscal_enabled ?? true;
-  const effectiveTvaRate = tvaEnabled ? tvaRate : 0;
   const effectiveTimbre = timbreEnabled ? timbreFiscal : 0;
-  const tvaAmount = totalAmount * effectiveTvaRate / 100;
+  const tvaAmount = tvaEnabled
+    ? items.reduce((s, it) => s + (it.unit_cost * it.quantity * it.tva_rate / 100), 0)
+    : 0;
   const totalTTC = totalAmount + tvaAmount + effectiveTimbre;
   const rsEnabled = settings?.rs_enabled ?? false;
   const rsAmount = rsEnabled ? totalAmount * rsRate / 100 : 0;
@@ -125,6 +147,12 @@ export function NewInvoiceView({
   const updateQty = (idx: number, qty: number) => {
     setItems((prev) =>
       prev.map((it, i) => (i === idx ? { ...it, quantity: Math.max(1, qty) } : it)),
+    );
+  };
+
+  const updateTvaRate = (idx: number, rate: number) => {
+    setItems((prev) =>
+      prev.map((it, i) => (i === idx ? { ...it, tva_rate: rate } : it)),
     );
   };
 
@@ -151,9 +179,9 @@ export function NewInvoiceView({
         product_id: it.product_id,
         quantity: it.quantity,
         unit_cost: it.unit_cost,
+        tva_rate: it.tva_rate,
       })),
       supplier_invoice_number: supplierInvoiceNumber.trim(),
-      tva_rate: tvaRate,
       timbre_fiscal: timbreFiscal,
       rs_rate: rsEnabled ? rsRate : 0,
       notes,
@@ -283,7 +311,8 @@ export function NewInvoiceView({
                     <th className="text-left px-3 py-2 font-semibold">Produit</th>
                     <th className="text-center px-3 py-2 font-semibold w-20">Qté</th>
                     <th className="text-right px-3 py-2 font-semibold w-28">P.U.</th>
-                    <th className="text-right px-3 py-2 font-semibold w-28">Total</th>
+                    <th className="text-right px-3 py-2 font-semibold w-20">TVA%</th>
+                    <th className="text-right px-3 py-2 font-semibold w-28">Total HT</th>
                     <th className="px-2 py-2 w-10"></th>
                   </tr>
                 </thead>
@@ -312,6 +341,16 @@ export function NewInvoiceView({
                           className="w-24 px-2 py-1 rounded bg-muted/50 border border-border text-sm text-right text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary/50 transition-all tabular-nums"
                         />
                       </td>
+                      <td className="px-3 py-2 text-right">
+                        <input
+                          type="number"
+                          step="1"
+                          min={0}
+                          value={item.tva_rate}
+                          onChange={(e) => updateTvaRate(i, Number(e.target.value))}
+                          className="w-16 px-2 py-1 rounded bg-muted/50 border border-border text-sm text-right text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary/50 transition-all tabular-nums"
+                        />
+                      </td>
                       <td className="px-3 py-2 text-right text-sm font-semibold tabular-nums">
                         {(item.unit_cost * item.quantity).toFixed(2)} {cur}
                       </td>
@@ -330,7 +369,7 @@ export function NewInvoiceView({
                 </tbody>
                 <tfoot>
                   <tr className="border-t border-border">
-                    <td colSpan={3} className="px-3 pt-2 text-right text-sm font-semibold text-foreground">Total HT</td>
+                    <td colSpan={4} className="px-3 pt-2 text-right text-sm font-semibold text-foreground">Total HT</td>
                     <td className="px-3 pt-2 text-right text-sm font-bold text-primary tabular-nums">{totalAmount.toFixed(3)} {cur}</td>
                     <td />
                   </tr>
@@ -354,39 +393,18 @@ export function NewInvoiceView({
             />
           </div>
 
-          {/* TVA + Timbre side by side */}
-          {(tvaEnabled || timbreEnabled) && (
-            <div className="grid grid-cols-2 gap-2">
-              {tvaEnabled && (
-                <div>
-                  <div className="text-[11px] text-muted-foreground uppercase tracking-wider mb-1">TVA</div>
-                  <select
-                    value={tvaRate}
-                    onChange={(e) => setTvaRate(Number(e.target.value))}
-                    className="w-full px-2 py-2 rounded-md bg-muted/50 border border-border text-foreground text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary/50 transition-all"
-                  >
-                    {(settings?.tva_rates ?? [19, 13, 7, 0])
-                      .slice()
-                      .sort((a, b) => b - a)
-                      .map((r) => (
-                        <option key={r} value={r}>{r}%{r === 0 ? " (Ex.)" : ""}</option>
-                      ))}
-                  </select>
-                </div>
-              )}
-              {timbreEnabled && (
-                <div>
-                  <div className="text-[11px] text-muted-foreground uppercase tracking-wider mb-1">Timbre ({cur})</div>
-                  <input
-                    type="number"
-                    step="0.001"
-                    min={0}
-                    value={timbreFiscal}
-                    onChange={(e) => setTimbreFiscal(Number(e.target.value))}
-                    className="w-full px-2 py-2 rounded-md bg-muted/50 border border-border text-foreground text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary/50 transition-all tabular-nums"
-                  />
-                </div>
-              )}
+          {/* Timbre fiscal */}
+          {timbreEnabled && (
+            <div>
+              <div className="text-[11px] text-muted-foreground uppercase tracking-wider mb-1">Timbre fiscal ({cur})</div>
+              <input
+                type="number"
+                step="0.001"
+                min={0}
+                value={timbreFiscal}
+                onChange={(e) => setTimbreFiscal(Number(e.target.value))}
+                className="w-full px-2 py-2 rounded-md bg-muted/50 border border-border text-foreground text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary/50 transition-all tabular-nums"
+              />
             </div>
           )}
 
@@ -432,7 +450,7 @@ export function NewInvoiceView({
             </div>
             {tvaEnabled && (
               <div className="flex items-center justify-between text-xs">
-                <span className="text-muted-foreground">TVA ({effectiveTvaRate}%)</span>
+                <span className="text-muted-foreground">TVA</span>
                 <span className="tabular-nums">{tvaAmount.toFixed(3)} {cur}</span>
               </div>
             )}
