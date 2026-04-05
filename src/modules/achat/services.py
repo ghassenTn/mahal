@@ -13,6 +13,7 @@ from src.modules.achat.models import (
     PurchaseInvoice, PurchaseInvoiceItem,
     PurchasePayment,
     SupplierLedgerEntry,
+    SupplierCreditNote, SupplierCreditNoteItem,
 )
 from src.modules.achat.schemas import (
     PurchaseIn, PurchaseItemIn, PurchaseItemUpdateIn, PurchaseUpdateIn, SupplierIn,
@@ -20,6 +21,7 @@ from src.modules.achat.schemas import (
     GoodsReceiptIn, GoodsReceiptItemIn,
     PurchaseInvoiceIn,
     InvoicePayIn,
+    CreditNoteIn,
 )
 from src.modules.achat import selectors
 from src.modules.inventory import services as inventory_services
@@ -1290,3 +1292,322 @@ def delete_purchase_invoice(*, shop: Shop, invoice_id: int) -> None:
         raise ValidationError("Only draft invoices can be deleted.")
 
     invoice.delete()
+
+
+# ===========================================================================
+# Avoir Fournisseur (Supplier Credit Note) Services
+# ===========================================================================
+
+def _generate_cn_reference(*, shop: Shop) -> str:
+    """Generate the next credit note reference (AV-00001, …)."""
+    last = (
+        SupplierCreditNote.objects.filter(shop=shop)
+        .order_by("-id")
+        .values_list("reference", flat=True)
+        .first()
+    )
+    if last and last.startswith("AV-"):
+        try:
+            seq = int(last.split("-", 1)[1]) + 1
+        except (ValueError, IndexError):
+            seq = 1
+    else:
+        seq = 1
+    return f"AV-{seq:05d}"
+
+
+@transaction.atomic
+def create_supplier_credit_note(
+    *, shop: Shop, invoice_id: int, data: CreditNoteIn, created_by: User
+) -> SupplierCreditNote:
+    """
+    Create a supplier credit note (avoir) as a *draft* against a confirmed
+    or paid purchase invoice.
+
+    Validates:
+    * Invoice must be ``confirmed`` or ``paid``.
+    * Each requested item must belong to that invoice.
+    * Quantity returned must be <= original item quantity.
+    * For serialized items, serial_numbers list must equal the requested quantity.
+    """
+    invoice = selectors.get_purchase_invoice_by_id(shop=shop, invoice_id=invoice_id)
+
+    if invoice.status not in (
+        PurchaseInvoice.Status.CONFIRMED,
+        PurchaseInvoice.Status.PARTIALLY_PAID,
+        PurchaseInvoice.Status.PAID,
+    ):
+        raise ValidationError(
+            "Un avoir ne peut être créé que pour une facture confirmée ou payée."
+        )
+
+    if not data.items:
+        raise ValidationError("L'avoir doit avoir au moins une ligne.")
+
+    credit_note = SupplierCreditNote.objects.create(
+        shop=shop,
+        reference=_generate_cn_reference(shop=shop),
+        invoice=invoice,
+        supplier=invoice.supplier,
+        status=SupplierCreditNote.Status.DRAFT,
+        notes=data.notes.strip(),
+        created_by=created_by,
+    )
+
+    total_ht = Decimal("0")
+    total_tva = Decimal("0")
+
+    for item_data in data.items:
+        # Retrieve the original invoice item
+        try:
+            inv_item = PurchaseInvoiceItem.objects.select_related("product").get(
+                shop=shop,
+                invoice=invoice,
+                id=item_data.invoice_item_id,
+            )
+        except PurchaseInvoiceItem.DoesNotExist:
+            raise ValidationError(
+                f"Ligne de facture #{item_data.invoice_item_id} introuvable sur cette facture."
+            )
+
+        product = inv_item.product
+
+        if item_data.quantity <= 0:
+            raise ValidationError("La quantité doit être positive.")
+
+        if item_data.quantity > inv_item.quantity:
+            raise ValidationError(
+                f"Quantité demandée ({item_data.quantity}) supérieure à "
+                f"la quantité facturée ({inv_item.quantity}) pour '{product.name}'."
+            )
+
+        if product.is_serialized:
+            if not item_data.serial_numbers:
+                raise ValidationError(
+                    f"'{product.name}' est un produit sérialisé — "
+                    "veuillez fournir les numéros de série à retourner."
+                )
+            if len(item_data.serial_numbers) != item_data.quantity:
+                raise ValidationError(
+                    f"Nombre de numéros de série ({len(item_data.serial_numbers)}) "
+                    f"différent de la quantité ({item_data.quantity})."
+                )
+        else:
+            if item_data.serial_numbers:
+                raise ValidationError(
+                    f"'{product.name}' n'est pas sérialisé — ne fournissez pas de numéros de série."
+                )
+
+        item_total = inv_item.unit_cost * item_data.quantity
+        item_tva = (item_total * inv_item.tva_rate / Decimal("100")).quantize(
+            Decimal("0.001")
+        )
+
+        SupplierCreditNoteItem.objects.create(
+            shop=shop,
+            credit_note=credit_note,
+            invoice_item=inv_item,
+            product=product,
+            quantity=item_data.quantity,
+            unit_cost=inv_item.unit_cost,
+            total_cost=item_total,
+            tva_rate=inv_item.tva_rate,
+            tva_amount=item_tva,
+            serial_numbers=item_data.serial_numbers if product.is_serialized else [],
+        )
+
+        total_ht += item_total
+        total_tva += item_tva
+
+    net = total_ht + total_tva
+    credit_note.total_ht = total_ht
+    credit_note.tva_amount = total_tva
+    credit_note.total_amount = net
+    credit_note.net_credit = net
+    credit_note.save(update_fields=[
+        "total_ht", "tva_amount", "total_amount", "net_credit", "updated_at",
+    ])
+
+    return selectors.get_credit_note_by_id(shop=shop, credit_note_id=credit_note.id)
+
+
+@transaction.atomic
+def validate_supplier_credit_note(
+    *, shop: Shop, credit_note_id: int
+) -> SupplierCreditNote:
+    """
+    Validate a draft credit note.
+
+    Triggers 3 automatic impacts:
+    A. **Stock** — removes returned units from inventory.
+       - Serialized: deletes each SerialUnit (IMEI) that must be IN_STOCK.
+       - Standard: decreases Stock.quantity, logs StockMovement.
+    B. **Accounting** — creates a mirror/reverse journal entry in ACH:
+       Débit  401 (Fournisseur) | Crédit 607 (Achats) | Crédit 44566 (TVA)
+    C. **Ledger** — creates a CREDIT SupplierLedgerEntry for the supplier
+       (reduces outstanding debt for lettrage).
+    """
+    credit_note = selectors.get_credit_note_by_id(
+        shop=shop, credit_note_id=credit_note_id
+    )
+
+    if credit_note.status != SupplierCreditNote.Status.DRAFT:
+        raise ValidationError("Seuls les avoirs en brouillon peuvent être validés.")
+
+    if not credit_note.items.exists():
+        raise ValidationError("L'avoir n'a aucune ligne.")
+
+    # --- A. Stock Impact -------------------------------------------------
+    from src.modules.inventory.models import SerialUnit, StockMovement, Stock
+
+    for item in credit_note.items.select_related("product").all():
+        product = item.product
+
+        if product.is_serialized:
+            for sn in item.serial_numbers:
+                try:
+                    unit = SerialUnit.objects.get(shop=shop, serial_number=sn)
+                except SerialUnit.DoesNotExist:
+                    raise ValidationError(
+                        f"Le numéro de série '{sn}' est introuvable en stock. "
+                        "Impossible de valider cet avoir."
+                    )
+                if unit.status != SerialUnit.Status.IN_STOCK:
+                    raise ValidationError(
+                        f"Le numéro de série '{sn}' n'est plus en stock "
+                        f"(statut: {unit.status}). Impossible de le retourner."
+                    )
+                location_id = unit.location_id
+                unit.delete()
+                StockMovement.objects.create(
+                    shop=shop,
+                    product=product,
+                    movement_type=StockMovement.MovementType.ADJUSTMENT,
+                    quantity=-1,
+                    from_location_id=location_id,
+                    reference=credit_note.reference,
+                    notes=f"Avoir fournisseur {credit_note.reference} — retour IMEI {sn}",
+                )
+        else:
+            # Find the stock record: look for the most logical location
+            # (The item's original receipt location or the first available stock)
+            stock_qs = Stock.objects.filter(
+                shop=shop, product=product, quantity__gt=0
+            ).order_by("-quantity")
+            remaining_qty = item.quantity
+
+            for stock_record in stock_qs:
+                if remaining_qty <= 0:
+                    break
+                deduct = min(stock_record.quantity, remaining_qty)
+                stock_record.quantity -= deduct
+                stock_record.save(update_fields=["quantity"])
+                remaining_qty -= deduct
+
+                StockMovement.objects.create(
+                    shop=shop,
+                    product=product,
+                    movement_type=StockMovement.MovementType.ADJUSTMENT,
+                    quantity=-deduct,
+                    from_location_id=stock_record.location_id,
+                    reference=credit_note.reference,
+                    notes=f"Avoir fournisseur {credit_note.reference} — retour {product.name}",
+                )
+
+            if remaining_qty > 0:
+                raise ValidationError(
+                    f"Stock insuffisant pour '{product.name}': "
+                    f"{item.quantity - remaining_qty} en stock, {item.quantity} demandé."
+                )
+
+    # --- B. Accounting Impact --------------------------------------------
+    if shop.comptabilite_enabled and credit_note.net_credit > 0:
+        try:
+            from src.modules.comptabilite.services import (
+                generate_ecriture_avoir_fournisseur,
+            )
+            # Build per-rate TVA breakdown from CN items
+            tva_by_rate: dict[Decimal, dict] = {}
+            for item in credit_note.items.select_related(
+                "product__purchase_tax__compte"
+            ).all():
+                rate = item.tva_rate
+                if rate not in tva_by_rate:
+                    compte_id = None
+                    if (
+                        item.product.purchase_tax
+                        and item.product.purchase_tax.compte_id
+                    ):
+                        compte_id = item.product.purchase_tax.compte_id
+                    tva_by_rate[rate] = {
+                        "rate": rate,
+                        "amount": Decimal("0"),
+                        "compte_id": compte_id,
+                    }
+                tva_by_rate[rate]["amount"] += item.tva_amount
+
+            tva_details = sorted(
+                tva_by_rate.values(), key=lambda d: d["rate"], reverse=True
+            )
+
+            generate_ecriture_avoir_fournisseur(
+                shop=shop,
+                credit_note_id=credit_note.id,
+                total_ht=credit_note.total_ht,
+                tva_amount=credit_note.tva_amount,
+                net_credit=credit_note.net_credit,
+                supplier_id=credit_note.supplier_id,
+                supplier_name=(
+                    credit_note.supplier.name
+                    if credit_note.supplier
+                    else "Fournisseur divers"
+                ),
+                numero_piece=credit_note.reference,
+                date_ecriture=(
+                    credit_note.validated_at.date()
+                    if credit_note.validated_at
+                    else None
+                ),
+                tva_details=tva_details,
+            )
+        except Exception:
+            import logging
+            logging.getLogger(__name__).exception(
+                "Failed to generate accounting entry for credit note %s",
+                credit_note.reference,
+            )
+
+    # --- C. Supplier Ledger Impact ---------------------------------------
+    if credit_note.supplier:
+        SupplierLedgerEntry.objects.create(
+            shop=shop,
+            supplier=credit_note.supplier,
+            invoice=credit_note.invoice,
+            entry_type=SupplierLedgerEntry.EntryType.CREDIT,
+            amount=credit_note.net_credit,
+            description=(
+                f"Avoir {credit_note.reference} — retour sur facture {credit_note.invoice.reference}"
+            ),
+        )
+
+    # Mark as validated
+    credit_note.status = SupplierCreditNote.Status.VALIDATED
+    credit_note.validated_at = timezone.now()
+    credit_note.save(update_fields=["status", "validated_at", "updated_at"])
+
+    return selectors.get_credit_note_by_id(
+        shop=shop, credit_note_id=credit_note.id
+    )
+
+
+@transaction.atomic
+def delete_supplier_credit_note(*, shop: Shop, credit_note_id: int) -> None:
+    """Delete a draft credit note. Validated credit notes cannot be deleted."""
+    credit_note = selectors.get_credit_note_by_id(
+        shop=shop, credit_note_id=credit_note_id
+    )
+    if credit_note.status != SupplierCreditNote.Status.DRAFT:
+        raise ValidationError(
+            "Seuls les avoirs en brouillon peuvent être supprimés."
+        )
+    credit_note.delete()

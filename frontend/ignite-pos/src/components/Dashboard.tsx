@@ -71,7 +71,7 @@ const itemVariants = {
 const CustomAreaTooltip = ({ active, payload, label }: any) => {
   if (active && payload && payload.length) {
     return (
-      <div className="bg-card border border-border shadow-xl rounded-xl p-3 animate-in fade-in zoom-in-95 duration-200">
+      <div className="bg-card/35 border border-border shadow-xl rounded-xl p-3 animate-in fade-in zoom-in-95 duration-200">
         <p className="text-xs text-muted-foreground mb-1 font-medium">{label}</p>
         <div className="flex items-center gap-2">
           <div className="w-2 h-2 rounded-full bg-primary" />

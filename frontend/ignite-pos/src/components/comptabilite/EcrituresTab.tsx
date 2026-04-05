@@ -1,8 +1,8 @@
 /**
  * EcrituresTab — Journal entries list + creation + validation.
  */
-import { useState } from "react";
-import { Search, Plus, Eye, Check, Trash2, X, Loader2, ChevronDown, ChevronUp } from "lucide-react";
+import React, { useState } from "react";
+import { Search, Plus, Eye, Check, Trash2, X, Loader2, ChevronDown, ChevronUp, Layers } from "lucide-react";
 import {
   useEcritures,
   useEcriture,
@@ -34,6 +34,17 @@ export function EcrituresTab() {
   const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [groupBySession, setGroupBySession] = useState(false);
+  const [expandedSessions, setExpandedSessions] = useState<Set<number>>(new Set());
+
+  const toggleSession = (sessionId: number) => {
+    setExpandedSessions(prev => {
+      const next = new Set(prev);
+      if (next.has(sessionId)) next.delete(sessionId);
+      else next.add(sessionId);
+      return next;
+    });
+  };
 
   const { data: ecritures = [], isLoading } = useEcritures({
     ...filters,
@@ -119,6 +130,17 @@ export function EcrituresTab() {
           className="h-[34px] px-3 rounded-lg border border-border bg-background text-[13px] focus:outline-none focus:ring-2 focus:ring-ring"
           title="Date fin"
         />
+        <button
+          onClick={() => setGroupBySession(!groupBySession)}
+          className={`h-[34px] px-3 rounded-lg border text-[12px] font-medium transition-colors flex items-center gap-1.5 ${
+            groupBySession 
+              ? "bg-primary/10 border-primary/30 text-primary" 
+              : "border-border bg-background text-muted-foreground hover:bg-muted"
+          }`}
+        >
+          <Layers size={14} />
+          Grouper par Session POS
+        </button>
       </div>
 
       {/* Create Form */}
@@ -155,18 +177,106 @@ export function EcrituresTab() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border/50">
-              {ecritures.map((e) => (
-                <EcritureRow
-                  key={e.id}
-                  ecriture={e}
-                  isExpanded={expandedId === e.id}
-                  onToggle={() => setExpandedId(expandedId === e.id ? null : e.id)}
-                  onValidate={() => handleValidate(e.id)}
-                  onDelete={() => handleDelete(e.id)}
-                  fmtAmount={fmtAmount}
-                  isValidating={validateEcriture.isPending}
-                />
-              ))}
+              {(() => {
+                if (!groupBySession) {
+                  return ecritures.map((e) => (
+                    <EcritureRow
+                      key={e.id}
+                      ecriture={e}
+                      isExpanded={expandedId === e.id}
+                      onToggle={() => setExpandedId(expandedId === e.id ? null : e.id)}
+                      onValidate={() => handleValidate(e.id)}
+                      onDelete={() => handleDelete(e.id)}
+                      fmtAmount={fmtAmount}
+                      isValidating={validateEcriture.isPending}
+                    />
+                  ));
+                }
+
+                // Grouping logic
+                const groups: Record<string, EcritureComptableListOut[]> = {};
+                const nonGrouped: EcritureComptableListOut[] = [];
+
+                ecritures.forEach(e => {
+                  if (e.session_id) {
+                    const key = `session-${e.session_id}`;
+                    if (!groups[key]) groups[key] = [];
+                    groups[key].push(e);
+                  } else {
+                    nonGrouped.push(e);
+                  }
+                });
+
+                const sortedGroupKeys = Object.keys(groups).sort((a, b) => {
+                  const idA = parseInt(a.split('-')[1]);
+                  const idB = parseInt(b.split('-')[1]);
+                  return idB - idA; // Recent sessions first
+                });
+
+                return (
+                  <>
+                    {sortedGroupKeys.map(key => {
+                      const sessionId = parseInt(key.split('-')[1]);
+                      const items = groups[key];
+                      const isExpanded = expandedSessions.has(sessionId);
+                      const totalDebit = items.reduce((sum, item) => sum + parseFloat(item.total_debit), 0);
+                      const totalCredit = items.reduce((sum, item) => sum + parseFloat(item.total_credit), 0);
+                      const dateRange = items.length > 0 ? items[0].date_ecriture : "";
+                      
+                      return (
+                        <React.Fragment key={key}>
+                          <tr className="bg-primary/5 hover:bg-primary/10 transition-colors cursor-pointer border-l-2 border-l-primary" onClick={() => toggleSession(sessionId)}>
+                            <td className="px-2 py-2.5">
+                              <div className="p-1 rounded text-primary">
+                                {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                              </div>
+                            </td>
+                            <td className="px-4 py-2.5 font-semibold text-primary">SESSION #{sessionId}</td>
+                            <td className="px-4 py-2.5 text-muted-foreground italic">Groupé ({items.length} lignes)</td>
+                            <td className="px-4 py-2.5 text-muted-foreground">{dateRange}</td>
+                            <td className="px-4 py-2.5 font-medium">Récapitulatif Session POS</td>
+                            <td className="px-4 py-2.5 text-right font-mono font-bold text-primary">{fmtAmount(totalDebit.toString())}</td>
+                            <td className="px-4 py-2.5 text-right font-mono font-bold text-primary">{fmtAmount(totalCredit.toString())}</td>
+                            <td className="px-4 py-2.5 text-center">—</td>
+                            <td className="px-4 py-2.5 text-right"></td>
+                          </tr>
+                          {isExpanded && items.map(e => (
+                            <EcritureRow
+                              key={e.id}
+                              ecriture={e}
+                              isExpanded={expandedId === e.id}
+                              onToggle={() => setExpandedId(expandedId === e.id ? null : e.id)}
+                              onValidate={() => handleValidate(e.id)}
+                              onDelete={() => handleDelete(e.id)}
+                              fmtAmount={fmtAmount}
+                              isValidating={validateEcriture.isPending}
+                            />
+                          ))}
+                        </React.Fragment>
+                      );
+                    })}
+                    {nonGrouped.length > 0 && (
+                      <>
+                        <tr className="bg-muted/30">
+                          <td colSpan={9} className="px-4 py-1.5 text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Autres écritures</td>
+                        </tr>
+                        {nonGrouped.map(e => (
+                          <EcritureRow
+                            key={e.id}
+                            ecriture={e}
+                            isExpanded={expandedId === e.id}
+                            onToggle={() => setExpandedId(expandedId === e.id ? null : e.id)}
+                            onValidate={() => handleValidate(e.id)}
+                            onDelete={() => handleDelete(e.id)}
+                            fmtAmount={fmtAmount}
+                            isValidating={validateEcriture.isPending}
+                          />
+                        ))}
+                      </>
+                    )}
+                  </>
+                );
+              })()}
             </tbody>
           </table>
         </div>

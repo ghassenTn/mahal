@@ -21,7 +21,7 @@ export function InventoryPage({ initialTab }: { initialTab?: TabId }) {
   return (
     <div className="h-full flex flex-col gap-3">
       {/* Tab content */}
-      <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card border border-border rounded-md p-4">
+      <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card/35 border border-border rounded-md p-4">
         {activeTab === "emplacements" && <EmplacementsTab />}
         {activeTab === "overview" && <StockOverviewTab />}
         {activeTab === "transfers" && <TransfersTab />}

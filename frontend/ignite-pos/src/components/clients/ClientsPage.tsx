@@ -33,7 +33,7 @@ export function ClientsPage({ hideTitle = false }: { hideTitle?: boolean } = {})
       onClose={() => setIsFormOpen(false)}
     />
     <div className="h-full flex flex-col gap-3">
-      <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card border border-border rounded-lg p-5 space-y-5">
+      <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card/35 border border-border rounded-lg p-5 space-y-5">
           {/* Header */}
           <div className="flex items-center justify-between">
             {!hideTitle ? (

@@ -94,7 +94,7 @@ export function IMEIScanModal({ product, excludeIds, onSelect, onClose }: IMEISc
 
       {/* Modal */}
       <div
-        className="relative w-full max-w-md mx-4 bg-card border border-border rounded-lg overflow-hidden border border-border"
+        className="relative w-full max-w-md mx-4 bg-card/35 border border-border rounded-lg overflow-hidden border border-border"
         style={{ animation: "slide-up 0.25s ease-out" }}
       >
         {/* Header */}

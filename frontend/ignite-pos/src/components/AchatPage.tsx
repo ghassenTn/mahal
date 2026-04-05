@@ -103,7 +103,7 @@ export function AchatPage({
       if (tabView.kind === "purchase-detail") {
         return (
           <div className="h-full flex flex-col gap-3">
-            <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card border border-border rounded-md p-4">
+            <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card/35 border border-border rounded-md p-4">
               <PurchaseDetailView
                 purchaseId={tabView.purchaseId}
                 onBack={() => setViewFor(tabId, { kind: "list" })}
@@ -115,7 +115,7 @@ export function AchatPage({
       if (tabView.kind === "edit-purchase") {
         return (
           <div className="h-full flex flex-col gap-3">
-            <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card border border-border rounded-md p-4">
+            <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card/35 border border-border rounded-md p-4">
               <EditPurchaseView
                 purchaseId={tabView.purchaseId}
                 onBack={() => setViewFor(tabId, { kind: "list" })}
@@ -130,7 +130,7 @@ export function AchatPage({
       if (tabView.kind === "new-purchase") {
         return (
           <div className="h-full flex flex-col gap-3">
-            <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card border border-border rounded-md p-4">
+            <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card/35 border border-border rounded-md p-4">
               <NewPurchaseView
                 onBack={() => setViewFor(tabId, { kind: "list" })}
                 onCreated={(purchaseId) =>
@@ -146,7 +146,7 @@ export function AchatPage({
     if (tabId === "suppliers" && tabView.kind === "supplier-detail") {
       return (
         <div className="h-full flex flex-col gap-3">
-          <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card border border-border rounded-md p-4">
+          <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card/35 border border-border rounded-md p-4">
             <SupplierDetailView
               supplier={tabView.supplier}
               onBack={() => setViewFor(tabId, { kind: "list" })}
@@ -168,7 +168,7 @@ export function AchatPage({
       if (tabView.kind === "order-detail") {
         return (
           <div className="h-full flex flex-col gap-3">
-            <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card border border-border rounded-md p-4">
+            <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card/35 border border-border rounded-md p-4">
               <PurchaseOrderDetailView
                 orderId={tabView.orderId}
                 onBack={() => setViewFor(tabId, { kind: "list" })}
@@ -185,7 +185,7 @@ export function AchatPage({
       if (tabView.kind === "new-order") {
         return (
           <div className="h-full flex flex-col gap-3">
-            <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card border border-border rounded-md p-4">
+            <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card/35 border border-border rounded-md p-4">
               <NewPurchaseOrderView
                 onBack={() => setViewFor(tabId, { kind: "list" })}
                 onCreated={(orderId) =>
@@ -199,7 +199,7 @@ export function AchatPage({
       if (tabView.kind === "edit-order") {
         return (
           <div className="h-full flex flex-col gap-3">
-            <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card border border-border rounded-md p-4">
+            <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card/35 border border-border rounded-md p-4">
               <EditPurchaseOrderView
                 orderId={tabView.orderId}
                 onBack={() => setViewFor(tabId, { kind: "list" })}
@@ -217,7 +217,7 @@ export function AchatPage({
       if (tabView.kind === "receipt-detail") {
         return (
           <div className="h-full flex flex-col gap-3">
-            <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card border border-border rounded-md p-4">
+            <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card/35 border border-border rounded-md p-4">
               <GoodsReceiptDetailView
                 receiptId={tabView.receiptId}
                 onBack={() => setViewFor(tabId, { kind: "list" })}
@@ -229,7 +229,7 @@ export function AchatPage({
       if (tabView.kind === "new-receipt") {
         return (
           <div className="h-full flex flex-col gap-3">
-            <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card border border-border rounded-md p-4">
+            <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card/35 border border-border rounded-md p-4">
               <NewGoodsReceiptView
                 preselectedOrderId={tabView.preselectedOrderId}
                 onBack={() => { setActiveTab("receipts"); setViewFor("receipts", { kind: "list" }); }}
@@ -247,7 +247,7 @@ export function AchatPage({
       if (tabView.kind === "invoice-detail") {
         return (
           <div className="h-full flex flex-col gap-3">
-            <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card border border-border rounded-md p-4">
+            <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card/35 border border-border rounded-md p-4">
               <InvoiceDetailView
                 invoiceId={tabView.invoiceId}
                 onBack={() => setViewFor(tabId, { kind: "list" })}
@@ -259,7 +259,7 @@ export function AchatPage({
       if (tabView.kind === "new-invoice") {
         return (
           <div className="h-full flex flex-col gap-3">
-            <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card border border-border rounded-md p-4">
+            <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card/35 border border-border rounded-md p-4">
               <NewInvoiceView
                 onBack={() => { setActiveTab("invoices"); setViewFor("invoices", { kind: "list" }); }}
                 onCreated={(invoiceId) =>
@@ -275,7 +275,7 @@ export function AchatPage({
     // ---- Fallback: list views ----
     return (
       <div className="h-full flex flex-col gap-3">
-        <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card border border-border rounded-md p-4">
+        <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card/35 border border-border rounded-md p-4">
           {tabId === "purchases" && (
             <PurchasesTab
               onSelectPurchase={(p) =>

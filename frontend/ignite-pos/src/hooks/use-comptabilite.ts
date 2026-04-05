@@ -135,6 +135,7 @@ export interface EcritureComptableOut {
   total_debit: string;
   total_credit: string;
   lignes: LigneEcritureOut[];
+  session_id: number | null;
   created_by_id: number | null;
   created_at: string;
 }
@@ -147,6 +148,7 @@ export interface EcritureComptableListOut {
   libelle: string;
   status: string;
   source_type: string;
+  session_id: number | null;
   total_debit: string;
   total_credit: string;
   created_at: string;

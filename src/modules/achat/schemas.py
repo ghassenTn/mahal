@@ -476,3 +476,93 @@ class PurchasePaymentOut(Schema):
     payment_date: Optional[date] = None
     notes: str
     created_at: datetime
+
+
+# ===========================================================================
+# Avoir Fournisseur (Credit Note) Schemas
+# ===========================================================================
+class CreditNoteItemIn(Schema):
+    """
+    Input for a single credit note line.
+
+    ``invoice_item_id``: the original PurchaseInvoiceItem being returned.
+    ``quantity``: number of units to return (must be <= original quantity).
+    ``serial_numbers``: list of specific IMEIs to return (serialized only).
+    """
+    invoice_item_id: int
+    quantity: int = 1
+    serial_numbers: list[str] = []
+
+
+class CreditNoteIn(Schema):
+    """Create a supplier credit note against a confirmed/paid invoice."""
+    items: list[CreditNoteItemIn]
+    notes: str = ""
+
+
+class CreditNoteItemOut(Schema):
+    id: int
+    invoice_item_id: Optional[int] = None
+    product_id: int
+    product_name: str
+    quantity: int
+    unit_cost: Decimal
+    total_cost: Decimal
+    tva_rate: Decimal
+    tva_amount: Decimal
+    serial_numbers: list[str]
+
+    @staticmethod
+    def resolve_product_name(obj) -> str:
+        return obj.product.name
+
+
+class CreditNoteOut(Schema):
+    id: int
+    reference: str
+    invoice_id: int
+    invoice_reference: str
+    supplier_id: Optional[int] = None
+    supplier_name: Optional[str] = None
+    status: str
+    total_ht: Decimal
+    tva_amount: Decimal
+    total_amount: Decimal
+    net_credit: Decimal
+    notes: str
+    created_by_id: Optional[int] = None
+    validated_at: Optional[datetime] = None
+    created_at: datetime
+    updated_at: datetime
+    items: list[CreditNoteItemOut] = []
+
+    @staticmethod
+    def resolve_invoice_reference(obj) -> str:
+        return obj.invoice.reference
+
+    @staticmethod
+    def resolve_supplier_name(obj) -> Optional[str]:
+        return obj.supplier.name if obj.supplier else None
+
+    @staticmethod
+    def resolve_items(obj) -> list:
+        return obj.items.select_related("product").all()
+
+
+class CreditNoteListOut(Schema):
+    id: int
+    reference: str
+    invoice_id: int
+    invoice_reference: str
+    supplier_name: Optional[str] = None
+    status: str
+    net_credit: Decimal
+    created_at: datetime
+
+    @staticmethod
+    def resolve_invoice_reference(obj) -> str:
+        return obj.invoice.reference
+
+    @staticmethod
+    def resolve_supplier_name(obj) -> Optional[str]:
+        return obj.supplier.name if obj.supplier else None

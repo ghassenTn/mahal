@@ -189,7 +189,7 @@ export function ProductsTab({ onSelectProduct }: ProductsTabProps) {
     <>
       {/* Toolbar */}
       <div className="flex items-center gap-3 mb-3">
-        <div className="flex items-center gap-2 flex-1 px-3 py-2 rounded-md bg-muted/50 border border-border">
+        <div className="flex items-center gap-2 flex-1 px-3 py-2 rounded-md bg-slate-50/80 border border-border">
           <Search size={14} className="text-muted-foreground" />
           <input
             value={filters.search ?? ""}
@@ -231,7 +231,7 @@ export function ProductsTab({ onSelectProduct }: ProductsTabProps) {
             onChange={(e) =>
               setFilters({ ...filters, category_id: e.target.value ? Number(e.target.value) : undefined })
             }
-            className="px-3 py-1.5 rounded-lg bg-muted/50 border border-border text-xs text-foreground outline-none"
+            className="px-3 py-1.5 rounded-lg bg-slate-50/80 border border-border text-xs text-foreground outline-none"
           >
             <option value="">Catégorie</option>
             {categories.map((c) => (
@@ -292,7 +292,7 @@ export function ProductsTab({ onSelectProduct }: ProductsTabProps) {
       ) : products.length === 0 ? (
         <EmptyState icon={<Package size={24} />} label="Aucun produit" sublabel="Ajoutez votre premier produit au catalogue" />
       ) : (
-        <div className="rounded-md bg-card border border-border overflow-hidden">
+        <div className="rounded-md bg-slate-50/80 border border-border overflow-hidden">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border text-[11px] uppercase tracking-wider text-muted-foreground">

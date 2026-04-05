@@ -114,7 +114,7 @@ export function KanbanSAV() {
   }
 
   return (
-    <div className="flex flex-col h-full gap-3">
+    <div className="flex flex-col h-full gap-3 bg-card/35 border border-border rounded-lg p-4">
       {/* Top bar */}
       <div className="flex items-center justify-between gap-3 shrink-0 px-1">
         <div className="relative flex-1 max-w-xs">

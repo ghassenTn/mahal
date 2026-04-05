@@ -63,7 +63,7 @@ export function CatalogPage({ initialTab }: { initialTab?: TabId }) {
       if (detail.kind === "category") {
         return (
           <div className="h-full flex flex-col gap-3">
-            <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card border border-border rounded-lg p-5">
+            <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card/35 border border-border rounded-lg p-5">
               <CategoryDetailView
                 category={detail.category}
                 onBack={() => setDetailFor(tabId, { kind: "list" })}
@@ -75,7 +75,7 @@ export function CatalogPage({ initialTab }: { initialTab?: TabId }) {
       }
       return (
         <div className="h-full flex flex-col gap-3">
-          <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card border border-border rounded-lg p-5">
+          <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card/35 border border-border rounded-lg p-5">
             <CategoriesTab onSelectCategory={(cat) => setDetailFor(tabId, { kind: "category", category: cat })} />
           </div>
         </div>
@@ -86,7 +86,7 @@ export function CatalogPage({ initialTab }: { initialTab?: TabId }) {
       if (detail.kind === "brand") {
         return (
           <div className="h-full flex flex-col gap-3">
-            <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card border border-border rounded-lg p-5">
+            <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card/35 border border-border rounded-lg p-5">
               <BrandDetailView
                 brand={detail.brand}
                 onBack={() => setDetailFor(tabId, { kind: "list" })}
@@ -98,7 +98,7 @@ export function CatalogPage({ initialTab }: { initialTab?: TabId }) {
       }
       return (
         <div className="h-full flex flex-col gap-3">
-          <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card border border-border rounded-lg p-5">
+          <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card/35 border border-border rounded-lg p-5">
             <BrandsTab onSelectBrand={(brand) => setDetailFor(tabId, { kind: "brand", brand })} />
           </div>
         </div>
@@ -109,7 +109,7 @@ export function CatalogPage({ initialTab }: { initialTab?: TabId }) {
       if (detail.kind === "model") {
         return (
           <div className="h-full flex flex-col gap-3">
-            <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card border border-border rounded-lg p-5">
+            <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card/35 border border-border rounded-lg p-5">
               <ModelDetailView
                 model={detail.model}
                 onBack={() => setDetailFor(tabId, { kind: "list" })}
@@ -121,7 +121,7 @@ export function CatalogPage({ initialTab }: { initialTab?: TabId }) {
       }
       return (
         <div className="h-full flex flex-col gap-3">
-          <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card border border-border rounded-lg p-5">
+          <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card/35 border border-border rounded-lg p-5">
             <ModelsTab onSelectModel={(model) => setDetailFor(tabId, { kind: "model", model })} />
           </div>
         </div>
@@ -132,7 +132,7 @@ export function CatalogPage({ initialTab }: { initialTab?: TabId }) {
       if (detail.kind === "product") {
         return (
           <div className="h-full flex flex-col gap-3">
-            <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card border border-border rounded-lg p-5">
+            <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card/35 border border-border rounded-lg p-5">
               <ProductDetailView
                 product={detail.product}
                 onBack={() => setDetailFor(tabId, { kind: "list" })}
@@ -144,7 +144,7 @@ export function CatalogPage({ initialTab }: { initialTab?: TabId }) {
       }
       return (
         <div className="h-full flex flex-col gap-3">
-          <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card border border-border rounded-lg p-5">
+          <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card/35 border border-border rounded-lg p-5">
             <ProductsTab onSelectProduct={(product) => setDetailFor(tabId, { kind: "product", product })} />
           </div>
         </div>
@@ -154,7 +154,7 @@ export function CatalogPage({ initialTab }: { initialTab?: TabId }) {
     // trash
     return (
       <div className="h-full flex flex-col gap-3">
-        <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card border border-border rounded-lg p-5">
+        <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-slate-50/80 border border-border rounded-lg p-5">
           <TrashTab />
         </div>
       </div>

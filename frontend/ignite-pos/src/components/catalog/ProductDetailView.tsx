@@ -133,7 +133,7 @@ export function ProductDetailView({ product, onBack, onProductUpdated }: Product
       </button>
 
       {/* ── Hero header card ────────────────────────── */}
-      <div className="bg-card border border-border rounded-lg p-6">
+      <div className="bg-slate-50/80 border border-border rounded-lg p-6">
         <div className="flex gap-6">
           {/* Product image */}
           <div className="flex-shrink-0">
@@ -223,7 +223,7 @@ export function ProductDetailView({ product, onBack, onProductUpdated }: Product
       {/* ── Stats ribbon (4 columns) ────────────────── */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {/* Stock */}
-        <div className="bg-card border border-border rounded-lg p-4 flex items-center gap-4">
+        <div className="bg-slate-50/80 border border-border rounded-lg p-4 flex items-center gap-4">
           <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${product.stock_qty > 0 ? "bg-emerald-500/10" : "bg-red-500/10"}`}>
             <ShoppingCart size={18} className={product.stock_qty > 0 ? "text-emerald-500" : "text-red-500"} />
           </div>

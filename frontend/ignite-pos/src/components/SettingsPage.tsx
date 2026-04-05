@@ -113,7 +113,7 @@ export function SettingsPage({ hideTitle = false }: { hideTitle?: boolean } = {}
 
   return (
     <div className="h-full flex flex-col gap-3">
-      <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card border border-border rounded-lg p-5 space-y-8">
+      <div className="flex-1 overflow-y-auto scrollbar-thin pr-1 bg-card/35 border border-border rounded-lg p-5 space-y-8">
           {/* Header */}
           {!hideTitle && (
             <div>

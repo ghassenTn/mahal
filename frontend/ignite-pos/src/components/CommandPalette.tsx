@@ -278,7 +278,7 @@ export function CommandPalette({ isOpen, onClose, onNavigate }: CommandPalettePr
       style={{ background: "hsl(var(--overlay-bg))", backdropFilter: "blur(6px)" }}
     >
       <div
-        className="w-full max-w-[560px] bg-card border border-border rounded-xl shadow-2xl overflow-hidden"
+        className="w-full max-w-[560px] bg-card/35 border border-border rounded-xl shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
         style={{ animation: "fade-in-scale 0.15s ease-out" }}
       >

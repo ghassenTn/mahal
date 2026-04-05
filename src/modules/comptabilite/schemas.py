@@ -262,6 +262,8 @@ class EcritureComptableListOut(Schema):
     libelle: str
     status: str
     source_type: str
+    source_id: Optional[int] = None
+    session_id: Optional[int] = None
     total_debit: Decimal
     total_credit: Decimal
     created_at: datetime

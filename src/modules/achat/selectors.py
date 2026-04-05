@@ -9,6 +9,7 @@ from src.modules.achat.models import (
     PurchaseInvoice, PurchaseInvoiceItem,
     PurchasePayment,
     SupplierLedgerEntry,
+    SupplierCreditNote,
 )
 
 
@@ -214,3 +215,25 @@ def get_supplier_balance(*, shop: Shop, supplier_id: int) -> dict:
         "total_credit": total_credit,
         "balance": total_debit - total_credit,
     }
+
+
+# ===========================================================================
+# SupplierCreditNote Selectors
+# ===========================================================================
+def get_credit_notes_for_invoice(
+    *, shop: Shop, invoice_id: int
+) -> QuerySet[SupplierCreditNote]:
+    """Return all credit notes linked to a specific purchase invoice."""
+    return SupplierCreditNote.objects.filter(
+        shop=shop, invoice_id=invoice_id
+    ).select_related("supplier", "invoice").prefetch_related("items__product")
+
+
+def get_credit_note_by_id(*, shop: Shop, credit_note_id: int) -> SupplierCreditNote:
+    return get_object_or_404(
+        SupplierCreditNote.objects.select_related(
+            "supplier", "invoice", "created_by"
+        ).prefetch_related("items__product"),
+        shop=shop,
+        id=credit_note_id,
+    )

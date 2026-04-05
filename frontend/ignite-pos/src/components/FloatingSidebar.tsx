@@ -159,10 +159,10 @@ export function FloatingSidebar({ active, onNavigate, purchaseWorkflow = "simpli
     active === item.id || (item.children?.some((c) => c.id === active) ?? false);
 
   return (
-    <Sidebar collapsible="icon" className="border-r border-border bg-card overflow-hidden">
+    <Sidebar collapsible="icon" className="border-r border-border bg-slate-50/80 overflow-hidden">
       <SidebarHeader className="h-14 flex items-center justify-center border-b border-border shrink-0 px-3">
         <div className="flex items-center gap-3 w-full">
-          <div className="w-7 h-7 rounded-md flex items-center justify-center shrink-0 overflow-hidden bg-primary/10">
+          <div className="w-7 h-7 rounded-md flex items-center justify-center shrink-0 overflow-hidden bg-slate-50/80">
             {settings?.icon ? (
               <img
                 src={`${MEDIA_BASE}${settings.icon}`}

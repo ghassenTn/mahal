@@ -510,6 +510,7 @@ def create_ecriture(
     user: Optional[User] = None,
     source_type: str = "",
     source_id: Optional[int] = None,
+    session_id: Optional[int] = None,
     auto_validate: bool = False,
 ) -> EcritureComptable:
     """
@@ -536,6 +537,9 @@ def create_ecriture(
 
     status = "valide" if auto_validate else "brouillon"
 
+    # Use session_id from data if provided, otherwise fallback to the argument
+    effective_session_id = data.session_id if hasattr(data, "session_id") and data.session_id else session_id
+
     ecriture = EcritureComptable.objects.create(
         shop=shop,
         journal=journal,
@@ -545,6 +549,7 @@ def create_ecriture(
         status=status,
         source_type=source_type,
         source_id=source_id,
+        session_id=effective_session_id,
         total_debit=total_debit,
         total_credit=total_credit,
         created_by=user,
@@ -610,6 +615,7 @@ def generate_ecriture_vente(
     total_ht: Decimal,
     tva_amount: Decimal,
     total_ttc: Decimal,
+    session_id: Optional[int] = None,
     customer_id: Optional[int] = None,
     customer_name: str = "Client comptoir",
     date_ecriture: Optional[date] = None,
@@ -678,6 +684,7 @@ def generate_ecriture_vente(
         date_ecriture=date_ecriture or timezone.now().date(),
         libelle=f"Vente #{sale_id} — {customer_name}",
         lignes=lignes,
+        session_id=session_id,
     )
 
     return create_ecriture(
@@ -686,6 +693,7 @@ def generate_ecriture_vente(
         user=user,
         source_type="sale",
         source_id=sale_id,
+        session_id=session_id,
         auto_validate=True,
     )
 
@@ -844,12 +852,121 @@ def generate_ecriture_achat(
 
 
 @transaction.atomic
+def generate_ecriture_avoir_fournisseur(
+    *,
+    shop: Shop,
+    credit_note_id: int,
+    total_ht: Decimal,
+    tva_amount: Decimal,
+    net_credit: Decimal,
+    supplier_id: Optional[int] = None,
+    supplier_name: str = "Fournisseur",
+    numero_piece: str = "",
+    date_ecriture: Optional[date] = None,
+    user: Optional[User] = None,
+    tva_details: Optional[list[dict]] = None,
+) -> EcritureComptable:
+    """
+    Generate the reverse entry for a supplier credit note (avoir).
+
+    Mirror of purchase entry:
+    Débit:  401 (Fournisseur)    → net_credit [Reduces debt]
+    Crédit: 607 (Achats)         → total_ht   [Reverses charge]
+    Crédit: 44566 (TVA Déduct.)  → tva_amount [Reverses tax]
+    """
+    ensure_plan_comptable(shop=shop)
+
+    journal_ach = selectors.get_journal_by_code(shop=shop, code="ACH")
+    compte_607 = selectors.get_compte_by_numero(shop=shop, numero="607")
+    compte_44566 = selectors.get_compte_by_numero(shop=shop, numero="44566")
+    compte_401 = selectors.get_compte_by_numero(shop=shop, numero="401")
+
+    if not all([journal_ach, compte_607, compte_44566, compte_401]):
+        raise ValidationError(
+            "Configuration comptable incomplète (Comptes 607, 44566, 401 ou Journal ACH manquants)."
+        )
+
+    compte_tiers = None
+    if supplier_id:
+        compte_tiers = get_or_create_compte_tiers_for_supplier(
+            shop=shop, supplier_id=supplier_id, supplier_name=supplier_name
+        )
+
+    lignes = []
+    ref_label = numero_piece or f"AV-{credit_note_id}"
+
+    # Débit side: 401 (Fournisseur) reduces liability
+    lignes.append(
+        LigneEcritureIn(
+            compte_id=compte_401.id,
+            compte_tiers_id=compte_tiers.id if compte_tiers else None,
+            libelle=f"Avoir Fournisseur — {ref_label}",
+            debit=net_credit,
+            credit=Decimal("0"),
+        )
+    )
+
+    # Crédit side: 607 (Achats) reverses charge
+    lignes.append(
+        LigneEcritureIn(
+            compte_id=compte_607.id,
+            libelle=f"Retour Achat — {ref_label}",
+            debit=Decimal("0"),
+            credit=total_ht,
+        )
+    )
+
+    # Crédit side: 44566 (TVA) reverses deductible VAT
+    if tva_details:
+        for detail in tva_details:
+            tva_rate = detail["rate"]
+            tva_amt = detail["amount"]
+            tva_compte_id = detail.get("compte_id") or compte_44566.id
+
+            if tva_amt > 0:
+                lignes.append(
+                    LigneEcritureIn(
+                        compte_id=tva_compte_id,
+                        libelle=f"TVA {tva_rate}% (Retour) — {ref_label}",
+                        debit=Decimal("0"),
+                        credit=tva_amt,
+                    )
+                )
+    elif tva_amount > 0:
+        lignes.append(
+            LigneEcritureIn(
+                compte_id=compte_44566.id,
+                libelle=f"TVA déductible (Retour) — {ref_label}",
+                debit=Decimal("0"),
+                credit=tva_amount,
+            )
+        )
+
+    ecriture_data = EcritureComptableIn(
+        journal_id=journal_ach.id,
+        date_ecriture=date_ecriture or timezone.now().date(),
+        libelle=f"Avoir {ref_label} — {supplier_name}",
+        lignes=lignes,
+    )
+
+    return create_ecriture(
+        shop=shop,
+        data=ecriture_data,
+        user=user,
+        source_type="supplier_credit_note",
+        source_id=credit_note_id,
+        auto_validate=True,
+    )
+
+
+@transaction.atomic
 def generate_ecriture_paiement_client(
     *,
     shop: Shop,
     sale_id: int,
     amount: Decimal,
     payment_method: str = "cash",
+    session_id: Optional[int] = None,
     customer_id: Optional[int] = None,
     customer_name: str = "Client comptoir",
     date_ecriture: Optional[date] = None,
@@ -908,6 +1025,7 @@ def generate_ecriture_paiement_client(
                 credit=amount,
             ),
         ],
+        session_id=session_id,
     )
 
     return create_ecriture(
@@ -916,6 +1034,7 @@ def generate_ecriture_paiement_client(
         user=user,
         source_type="payment_client",
         source_id=sale_id,
+        session_id=session_id,
         auto_validate=True,
     )
 

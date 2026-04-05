@@ -588,3 +588,138 @@ class SupplierLedgerEntry(TenantAwareModel):
     def __str__(self) -> str:
         sign = "+" if self.entry_type == self.EntryType.DEBIT else "-"
         return f"{sign}{self.amount} — {self.supplier.name}"
+
+
+# ---------------------------------------------------------------------------
+# SupplierCreditNote (Avoir Fournisseur / Retour Achat)
+# ---------------------------------------------------------------------------
+class SupplierCreditNote(TenantAwareModel):
+    """
+    A credit note issued against a PurchaseInvoice.
+
+    Lifecycle:  ``draft`` → ``validated``.
+
+    On **validate**:
+    * Stock quantities are decreased (or serial units are deleted for IMEI products).
+    * A reverse accounting entry is created (mirror of the purchase invoice entry).
+    * A CREDIT ledger entry is created for the supplier to reduce their debt.
+    """
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Brouillon"
+        VALIDATED = "validated", "Validé"
+
+    reference = models.CharField(
+        max_length=50,
+        help_text="Auto-generated per shop (e.g. AV-00001).",
+    )
+    invoice = models.ForeignKey(
+        PurchaseInvoice,
+        on_delete=models.PROTECT,
+        related_name="credit_notes",
+        help_text="The original invoice this credit note is against.",
+    )
+    supplier = models.ForeignKey(
+        Supplier,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="credit_notes",
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.DRAFT,
+    )
+
+    # --- Totals (copied / derived from selected lines) ---
+    total_ht = models.DecimalField(
+        max_digits=12, decimal_places=3, default=0,
+        help_text="Total HT des lignes retournées.",
+    )
+    tva_amount = models.DecimalField(
+        max_digits=12, decimal_places=3, default=0,
+        help_text="Total TVA des lignes retournées.",
+    )
+    total_amount = models.DecimalField(
+        max_digits=12, decimal_places=3, default=0,
+        help_text="Total TTC du retour (HT + TVA).",
+    )
+    # net_credit = total_amount (no timbre / RS on credit notes)
+    net_credit = models.DecimalField(
+        max_digits=12, decimal_places=3, default=0,
+        help_text="Montant net du crédit accordé par le fournisseur.",
+    )
+
+    notes = models.TextField(blank=True, default="")
+    created_by = models.ForeignKey(
+        "core.User",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="credit_notes",
+    )
+    validated_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["shop", "reference"],
+                name="unique_cn_ref_per_shop",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.reference
+
+
+class SupplierCreditNoteItem(TenantAwareModel):
+    """
+    A line on a supplier credit note.
+
+    Links back to the original PurchaseInvoiceItem.
+    For serialized products, ``serial_numbers`` holds the specific IMEIs being returned.
+    """
+
+    credit_note = models.ForeignKey(
+        SupplierCreditNote,
+        on_delete=models.CASCADE,
+        related_name="items",
+    )
+    invoice_item = models.ForeignKey(
+        PurchaseInvoiceItem,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="credit_note_items",
+        help_text="The original invoice line being credited.",
+    )
+    product = models.ForeignKey(
+        "catalog.Product",
+        on_delete=models.PROTECT,
+        related_name="credit_note_items",
+    )
+    quantity = models.PositiveIntegerField(default=1)
+    unit_cost = models.DecimalField(max_digits=10, decimal_places=2)
+    total_cost = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    tva_rate = models.DecimalField(
+        max_digits=5, decimal_places=2, default=0,
+        help_text="Taux TVA de cette ligne.",
+    )
+    tva_amount = models.DecimalField(
+        max_digits=12, decimal_places=3, default=0,
+    )
+    serial_numbers = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="Specific IMEIs being returned (for serialized products only).",
+    )
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self) -> str:
+        return f"{self.product.name} ×{self.quantity} @ {self.unit_cost}"

@@ -28,6 +28,10 @@ from src.modules.achat.schemas import (
     PurchasePaymentOut,
     SupplierLedgerEntryOut,
     SupplierBalanceOut,
+    # Credit Note schemas
+    CreditNoteIn,
+    CreditNoteOut,
+    CreditNoteListOut,
 )
 
 router = Router(tags=["Achat"])
@@ -331,3 +335,40 @@ def get_supplier_balance(request, supplier_id: int):
 def get_supplier_ledger(request, supplier_id: int):
     shop = request.user.shop
     return selectors.get_supplier_ledger(shop=shop, supplier_id=supplier_id)
+
+
+# ===========================================================================
+# Avoir Fournisseur (Credit Note) Endpoints
+# ===========================================================================
+@router.post("/invoices/{invoice_id}/credit-notes", response={201: CreditNoteOut})
+def create_credit_note(request, invoice_id: int, payload: CreditNoteIn):
+    shop = request.user.shop
+    cn = services.create_supplier_credit_note(
+        shop=shop, invoice_id=invoice_id, data=payload, created_by=request.user
+    )
+    return 201, cn
+
+
+@router.get("/invoices/{invoice_id}/credit-notes", response=list[CreditNoteListOut])
+def list_invoice_credit_notes(request, invoice_id: int):
+    shop = request.user.shop
+    return selectors.get_credit_notes_for_invoice(shop=shop, invoice_id=invoice_id)
+
+
+@router.get("/credit-notes/{cn_id}", response=CreditNoteOut)
+def get_credit_note(request, cn_id: int):
+    shop = request.user.shop
+    return selectors.get_credit_note_by_id(shop=shop, credit_note_id=cn_id)
+
+
+@router.post("/credit-notes/{cn_id}/validate", response=CreditNoteOut)
+def validate_credit_note(request, cn_id: int):
+    shop = request.user.shop
+    return services.validate_supplier_credit_note(shop=shop, credit_note_id=cn_id)
+
+
+@router.delete("/credit-notes/{cn_id}", response={204: None})
+def delete_credit_note(request, cn_id: int):
+    shop = request.user.shop
+    services.delete_supplier_credit_note(shop=shop, credit_note_id=cn_id)
+    return 204, None

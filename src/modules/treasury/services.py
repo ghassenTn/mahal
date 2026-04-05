@@ -203,6 +203,8 @@ def close_session(
                     discrepancy=discrepancy,
                     account_name=account.name,
                     user=user,
+                    # generate_ecriture_ecart_caisse handles the session_id internally now if we update it, 
+                    # but let's be explicit if we added it to the signature.
                 )
             except Exception as e:
                 # Log but don't blow up the session closing if accounting is misconfigured

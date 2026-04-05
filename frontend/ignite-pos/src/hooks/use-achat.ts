@@ -533,6 +533,62 @@ export interface SupplierBalanceOut {
   balance: string;
 }
 
+// Credit Note
+export interface CreditNoteItemIn {
+  invoice_item_id: number;
+  quantity: number;
+  serial_numbers?: string[];
+}
+
+export interface CreditNoteIn {
+  items: CreditNoteItemIn[];
+  notes?: string;
+}
+
+export interface CreditNoteItemOut {
+  id: number;
+  invoice_item_id: number | null;
+  product_id: number;
+  product_name: string;
+  quantity: number;
+  unit_cost: string;
+  total_cost: string;
+  tva_rate: string;
+  tva_amount: string;
+  serial_numbers: string[];
+}
+
+export interface CreditNoteListOut {
+  id: number;
+  reference: string;
+  invoice_id: number;
+  invoice_reference: string;
+  supplier_name: string | null;
+  status: "draft" | "validated";
+  net_credit: string;
+  created_at: string;
+}
+
+export interface CreditNoteOut {
+  id: number;
+  reference: string;
+  invoice_id: number;
+  invoice_reference: string;
+  supplier_id: number | null;
+  supplier_name: string | null;
+  status: "draft" | "validated";
+  total_ht: string;
+  tva_amount: string;
+  total_amount: string;
+  net_credit: string;
+  notes: string;
+  created_by_id: number | null;
+  validated_at: string | null;
+  created_at: string;
+  updated_at: string;
+  items: CreditNoteItemOut[];
+}
+
 // ===========================================================================
 // Classic Workflow — Hooks: Purchase Orders
 // ===========================================================================
@@ -768,5 +824,73 @@ export function useSupplierLedger(supplierId: number) {
     queryKey: ["supplier-ledger", supplierId],
     queryFn: () => apiFetch(`/achat/suppliers/${supplierId}/ledger`),
     enabled: supplierId > 0,
+  });
+}
+
+// ===========================================================================
+// Credit Note Hooks
+// ===========================================================================
+
+export function useCreditNotesForInvoice(invoiceId: number) {
+  return useQuery<CreditNoteListOut[]>({
+    queryKey: ["invoice-credit-notes", invoiceId],
+    queryFn: () => apiFetch(`/achat/invoices/${invoiceId}/credit-notes`),
+    enabled: invoiceId > 0,
+  });
+}
+
+export function useCreditNote(id: number) {
+  return useQuery<CreditNoteOut>({
+    queryKey: ["credit-note", id],
+    queryFn: () => apiFetch(`/achat/credit-notes/${id}`),
+    enabled: id > 0,
+  });
+}
+
+export function useCreateCreditNote() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ invoiceId, data }: { invoiceId: number; data: CreditNoteIn }) =>
+      apiFetch<CreditNoteOut>(`/achat/invoices/${invoiceId}/credit-notes`, {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
+    onSuccess: (_, { invoiceId }) => {
+      qc.invalidateQueries({ queryKey: ["invoice-credit-notes", invoiceId] });
+    },
+  });
+}
+
+export function useValidateCreditNote() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) =>
+      apiFetch<CreditNoteOut>(`/achat/credit-notes/${id}/validate`, {
+        method: "POST",
+      }),
+    onSuccess: (data) => {
+      qc.invalidateQueries({ queryKey: ["credit-note", data.id] });
+      qc.invalidateQueries({ queryKey: ["invoice-credit-notes", data.invoice_id] });
+      qc.invalidateQueries({ queryKey: ["purchase-invoice", data.invoice_id] });
+      qc.invalidateQueries({ queryKey: ["purchase-invoices"] });
+      qc.invalidateQueries({ queryKey: ["stock"] });
+      qc.invalidateQueries({ queryKey: ["serial-units"] });
+      qc.invalidateQueries({ queryKey: ["movements"] });
+      if (data.supplier_id) {
+        qc.invalidateQueries({ queryKey: ["supplier-ledger", data.supplier_id] });
+        qc.invalidateQueries({ queryKey: ["supplier-balance", data.supplier_id] });
+      }
+    },
+  });
+}
+
+export function useDeleteCreditNote() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) =>
+      apiFetch(`/achat/credit-notes/${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["invoice-credit-notes"] });
+    },
   });
 }

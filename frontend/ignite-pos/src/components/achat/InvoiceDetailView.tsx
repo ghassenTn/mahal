@@ -9,8 +9,10 @@ import {
   useConfirmPurchaseInvoice,
   usePayPurchaseInvoice,
   useDeletePurchaseInvoice,
+  useCreditNotesForInvoice,
   type InvoicePayIn,
 } from "@/hooks/use-achat";
+import { AvoirModal } from "./AvoirModal";
 import { ConfirmDialog } from "@/components/catalog/CategoriesTab";
 import type { ApiError } from "@/lib/api";
 import { toast } from "sonner";
@@ -44,7 +46,10 @@ export function InvoiceDetailView({
   const [confirmDialog, setConfirmDialog] = useState(false);
   const [payDialog, setPayDialog] = useState(false);
   const [deleteDialog, setDeleteDialog] = useState(false);
+  const [avoirModal, setAvoirModal] = useState(false);
   const [error, setError] = useState("");
+
+  const { data: creditNotes } = useCreditNotesForInvoice(invoiceId);
 
   if (isLoading || !invoice) {
     return (
@@ -57,6 +62,7 @@ export function InvoiceDetailView({
   const st = STATUS_MAP[invoice.status] ?? STATUS_MAP.draft;
   const isDraft = invoice.status === "draft";
   const canPay = invoice.status === "confirmed" || invoice.status === "partially_paid";
+  const canCreateAvoir = invoice.status !== "draft";
   const remaining = Number(invoice.remaining_amount ?? 0);
   const cur = settings?.currency ?? "TND";
 
@@ -303,6 +309,16 @@ export function InvoiceDetailView({
                 Enregistrer un paiement
               </button>
             )}
+
+            {canCreateAvoir && (
+              <button
+                onClick={() => setAvoirModal(true)}
+                className="w-full py-2.5 rounded-md font-medium text-[13px] bg-amber-500/10 text-amber-600 border border-amber-500/30 shadow-sm hover:bg-amber-500/20 transition-all active:scale-[0.98] flex items-center justify-center gap-2"
+              >
+                <PackageCheck size={15} />
+                Créer un Avoir
+              </button>
+            )}
           </div>
 
         </div>
@@ -453,6 +469,53 @@ export function InvoiceDetailView({
               </div>
             </div>
           )}
+
+          {/* Credit Notes History */}
+          {creditNotes && creditNotes.length > 0 && (
+            <div className="bg-card border border-border rounded-lg p-5 space-y-3">
+              <h4 className="text-sm font-bold text-amber-600 flex items-center gap-2">
+                <Receipt size={14} />
+                Avoirs liés ({creditNotes.length})
+              </h4>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-border text-[10px] uppercase tracking-wider text-muted-foreground">
+                      <th className="text-left px-2 py-2 font-semibold">Référence</th>
+                      <th className="text-left px-2 py-2 font-semibold">Date</th>
+                      <th className="text-right px-2 py-2 font-semibold">Montant</th>
+                      <th className="text-center px-2 py-2 font-semibold">Statut</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/50">
+                    {creditNotes.map((cn) => {
+                      const cnDate = new Date(cn.created_at).toLocaleDateString("fr-TN", { 
+                        day: "2-digit", month: "short", year: "numeric" 
+                      });
+                      return (
+                        <tr key={cn.id} className="hover:bg-muted/30 transition-colors">
+                          <td className="px-2 py-2 font-mono text-xs font-bold text-foreground">{cn.reference}</td>
+                          <td className="px-2 py-2 text-muted-foreground whitespace-nowrap">{cnDate}</td>
+                          <td className="px-2 py-2 text-right font-medium tabular-nums text-amber-600">
+                            −{Number(cn.net_credit).toFixed(3)} {cur}
+                          </td>
+                          <td className="px-2 py-2 text-center text-[10px]">
+                            <span className={`px-1.5 py-0.5 rounded ${
+                              cn.status === 'validated' 
+                                ? "bg-emerald-500/10 text-emerald-600" 
+                                : "bg-info/10 text-info"
+                            }`}>
+                              {cn.status === 'validated' ? 'Validé' : 'Brouillon'}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -494,6 +557,13 @@ export function InvoiceDetailView({
         title="Supprimer la facture"
         message={`Êtes-vous sûr de vouloir supprimer "${invoice.reference}" ? Cette action est irréversible.`}
         loading={deleteMut.isPending}
+      />
+
+      <AvoirModal
+        open={avoirModal}
+        invoice={invoice}
+        onClose={() => setAvoirModal(false)}
+        onSuccess={() => {}}
       />
     </div>
   );

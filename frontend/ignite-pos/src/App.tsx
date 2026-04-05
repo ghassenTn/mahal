@@ -136,7 +136,7 @@ const App = () => (
                 <Route path="settings" element={<WorkspaceSettingsPage />} />
               </Route>
               <Route path="/pos" element={<ProtectedRoute><Index /></ProtectedRoute>} />
-              <Route path="/" element={<LandingPage />} />
+              <Route path="/" element={navigator.userAgent.toLowerCase().includes('electron') ? <Navigate to="/login" replace /> : <LandingPage />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />
             </Routes>
