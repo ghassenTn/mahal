@@ -13,11 +13,19 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "electron:dev": "concurrently \"npm run dev\" \"wait-on http://localhost:8004 && electron .\"",
-    "electron:build": "npm run build && electron-builder"
+    "electron:build": "npm run build && electron-builder",
+    "electron:publish": "npm run build && electron-builder -p always"
   },
   "build": {
     "appId": "com.gsmos.app",
     "productName": "GSM OS",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "YOUR_GITHUB_USERNAME",
+        "repo": "YOUR_REPO_NAME"
+      }
+    ],
     "directories": {
       "output": "release"
     },
@@ -30,7 +38,10 @@
       "main": "main.cjs"
     },
     "linux": {
-      "target": ["AppImage", "deb"]
+      "target": [
+        "AppImage",
+        "deb"
+      ]
     },
     "win": {
       "target": "nsis"
@@ -72,6 +83,7 @@
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
     "date-fns": "^3.6.0",
+    "electron-updater": "^6.8.3",
     "embla-carousel-react": "^8.6.0",
     "framer-motion": "^12.34.3",
     "input-otp": "^1.4.2",

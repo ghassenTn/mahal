@@ -1,5 +1,6 @@
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, dialog } = require('electron');
 const path = require('path');
+const { autoUpdater } = require('electron-updater');
 
 const isDev = !app.isPackaged;
 
@@ -25,9 +26,26 @@ function createWindow() {
 app.whenReady().then(() => {
   createWindow();
 
+  if (!isDev) {
+    autoUpdater.checkForUpdatesAndNotify();
+  }
+
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       createWindow();
+    }
+  });
+});
+
+autoUpdater.on('update-downloaded', () => {
+  dialog.showMessageBox({
+    type: 'info',
+    title: 'تحديث جديد متاح',
+    message: 'تم تنزيل تحديث جديد للتطبيق. هل تريد إعادة تشغيل التطبيق وتثبيته الآن؟',
+    buttons: ['نعم', 'لاحقاً']
+  }).then((result) => {
+    if (result.response === 0) {
+      autoUpdater.quitAndInstall();
     }
   });
 });
